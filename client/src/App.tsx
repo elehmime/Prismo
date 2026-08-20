@@ -1,6 +1,8 @@
 import { useEffect, useReducer } from 'react'
 import { socket } from './lib/socket.js'
 import { reduce, initial } from './lib/game.js'
+import { Board } from './components/Board.js'
+import { randomPlacement } from '@prismo/engine'
 
 const codeFromUrl = (): string | null => {
   const m = location.pathname.match(/^\/r\/([A-Z0-9]{6})$/)
@@ -55,6 +57,7 @@ export default function App() {
   return (
     <div className="mx-auto max-w-md p-6 font-sans">
       <h1 className="mb-6 text-3xl font-bold">Prismo</h1>
+            <Board placements={randomPlacement() ?? []} className="mb-6 w-full" />
 
       <div className="mb-4 text-sm">
         <span className={state.net ? 'text-emerald-600' : 'text-red-600'}>
