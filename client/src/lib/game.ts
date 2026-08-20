@@ -1,4 +1,4 @@
-import type { ServerMsg, Phase, Shot, ErrorCode } from '../types.js'
+import type { ServerMsg, Phase, Shot, ErrorCode, WirePlacement } from '../types.js'
 
 export type State = {
   net: boolean
@@ -9,7 +9,11 @@ export type State = {
   yourTurn: boolean
   shots: Shot[]
   error: ErrorCode | null
-  result: { won: boolean } | null
+  result: { won: boolean; reason: 'guess' | 'resign'; solution: WirePlacement[] } | null
+  lastGuess: { ok: boolean; by: 'me' | 'them' } | null
+  placed: boolean
+  rematchReady: number
+  myPlacements: WirePlacement[] | null
 }
 
 export const initial: State = {
@@ -21,29 +25,52 @@ export const initial: State = {
   yourTurn: false,
   shots: [],
   error: null,
-  result: null
+  result: null,
+  lastGuess: null,
+  placed: false,
+  myPlacements: null,
+  rematchReady: 0
 }
 
-export function reduce(s: State, m: ServerMsg): State {
+export type Action = ServerMsg | { t: 'localPlace'; placements: WirePlacement[] }
+
+export function reduce(s: State, m: Action): State {
+  if (m.t === 'localPlace') return { ...s, myPlacements: m.placements }
+
   switch (m.t) {
     case 'net':
       return { ...s, net: m.up }
     case 'joined':
       return { ...s, code: m.code, token: m.token, phase: m.phase, error: null }
     case 'phase':
-      return { ...s, phase: m.phase }
+      if (m.phase === 'lobby') {
+        return {
+          ...s,
+          phase: 'lobby',
+          placed: false,
+          shots: [],
+          result: null,
+          lastGuess: null,
+          rematchReady: 0,
+          myPlacements: null,
+          yourTurn: false
+        }
+      }
+      return { ...s, phase: m.phase, placed: m.phase === 'placing' ? true : s.placed }
     case 'opponent':
       return { ...s, opponent: m.present }
     case 'turn':
       return { ...s, yourTurn: m.yours }
     case 'shot':
-      return { ...s, shots: [...s.shots, m.shot] }
+      return { ...s, shots: [...s.shots, m.shot], lastGuess: null }
     case 'guessResult':
-      return m.ok ? s : { ...s, error: null }
+      return { ...s, lastGuess: { ok: m.ok, by: m.by } }
     case 'over':
-      return { ...s, phase: 'over', result: { won: m.won } }
+      return { ...s, phase: 'over', result: { won: m.won, reason: m.reason, solution: m.solution } }
     case 'error':
       return { ...s, error: m.code }
+    case 'rematch':
+      return { ...s, rematchReady: m.ready }
     default:
       return s
   }

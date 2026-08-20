@@ -1,39 +1,10 @@
 import { useState, useCallback, useMemo } from 'react'
-import {
-  randomPlacement, validate, orientations, STANDARD_SET,
-  type Placement as P, type WirePlacement
-} from '@prismo/engine'
+import { validate, type WirePlacement } from '@prismo/engine'
 import { BOARD_W, BOARD_H, M, S, W, H, cellPoints, FILL, TOP, RIGHT, LEFT, BOTTOM } from '../lib/render.js'
 import { useDrag } from '../lib/useDrag.js'
+import { initialSlots, resolve, clamp, rotateSlot, toWire, type Slot } from '../lib/slots.js'
 
 type Props = { onSubmit: (w: WirePlacement[]) => void }
-
-type Slot = { orientation: number; x: number; y: number }
-
-const initialSlots = (): Slot[] => {
-  const p = randomPlacement()
-  if (!p) return STANDARD_SET.map(() => ({ orientation: 0, x: 0, y: 0 }))
-  return p.map((pl, i) => {
-    const opts = orientations(STANDARD_SET[i]!.shape)
-    const oi = opts.findIndex(
-      o => o.id === pl.shape.id && JSON.stringify(o.cells) === JSON.stringify(pl.shape.cells)
-    )
-    return { orientation: Math.max(0, oi), x: pl.x, y: pl.y }
-  })
-}
-
-const shapeOf = (piece: number, orientation: number) => {
-  const opts = orientations(STANDARD_SET[piece]!.shape)
-  return opts[orientation] ?? opts[0]!
-}
-
-const resolve = (slots: Slot[]): P[] =>
-  slots.map((s, i) => ({
-    shape: shapeOf(i, s.orientation),
-    color: STANDARD_SET[i]!.color,
-    x: s.x,
-    y: s.y
-  }))
 
 export function Placement({ onSubmit }: Props) {
   const [slots, setSlots] = useState<Slot[]>(initialSlots)
@@ -43,44 +14,16 @@ export function Placement({ onSubmit }: Props) {
   const bad = useMemo(() => new Set(errors.map(e => e.piece)), [errors])
 
   const onMove = useCallback((piece: number, x: number, y: number) => {
-    setSlots(prev =>
-      prev.map((s, i) => {
-        if (i !== piece) return s
-        const shape = shapeOf(i, s.orientation)
-        const w = Math.max(...shape.cells.map(c => c.x)) + 1
-        const h = Math.max(...shape.cells.map(c => c.y)) + 1
-        return {
-          ...s,
-          x: Math.min(Math.max(0, x), W - w),
-          y: Math.min(Math.max(0, y), H - h)
-        }
-      })
-    )
+    setSlots(prev => prev.map((s, i) => (i === piece ? clamp(i, s, x, y) : s)))
   }, [])
 
   const { drag, svgRef, start, move, end, moved } = useDrag(onMove)
 
   const rotate = (piece: number) => {
-    setSlots(prev =>
-      prev.map((s, i) => {
-        if (i !== piece) return s
-        const n = orientations(STANDARD_SET[i]!.shape).length
-        const next = (s.orientation + 1) % n
-        const shape = shapeOf(i, next)
-        const w = Math.max(...shape.cells.map(c => c.x)) + 1
-        const h = Math.max(...shape.cells.map(c => c.y)) + 1
-        return {
-          orientation: next,
-          x: Math.min(s.x, W - w),
-          y: Math.min(s.y, H - h)
-        }
-      })
-    )
+    setSlots(prev => prev.map((s, i) => (i === piece ? rotateSlot(i, s) : s)))
   }
 
-  const submit = () => {
-    onSubmit(slots.map((s, i) => ({ piece: i, orientation: s.orientation, x: s.x, y: s.y })))
-  }
+  const submit = () => { onSubmit(toWire(slots)) }
 
   return (
     <div className="space-y-4">

@@ -1,1 +1,1 @@
-export type { ClientMsg, ServerMsg, Phase, Shot, ErrorCode } from '@prismo/engine'
+export type { ClientMsg, ServerMsg, Phase, Shot, ErrorCode, WirePlacement } from '@prismo/engine'

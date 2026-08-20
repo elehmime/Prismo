@@ -1,7 +1,7 @@
 import type { Cell, Color, Placement } from '@prismo/engine'
 
 export const S = 40        // côté d'une cellule, en unités SVG
-export const M = 28        // marge pour les étiquettes
+export const M = 40        // marge pour les étiquettes
 export const W = 10
 export const H = 8
 
@@ -50,6 +50,37 @@ export function toPolys(placements: Placement[]): Poly[] {
       key: `${i}-${j}`
     }))
   )
+}
+
+import type { Beam } from '@prismo/engine'
+
+export const BEAM: Record<Beam, string> = {
+  white: '#f8fafc', red: '#dc2626', yellow: '#eab308', blue: '#2563eb',
+  orange: '#f97316', purple: '#9333ea', green: '#16a34a', black: '#0f172a',
+  pink: '#f9a8d4', lemon: '#fef08a', skyBlue: '#7dd3fc',
+  lightOrange: '#fdba74', lightPurple: '#d8b4fe', lightGreen: '#86efac', gray: '#94a3b8'
+}
+
+export const BEAM_LABEL: Record<Beam, string> = {
+  white: 'blanc', red: 'rouge', yellow: 'jaune', blue: 'bleu',
+  orange: 'orange', purple: 'violet', green: 'vert', black: 'noir',
+  pink: 'rose', lemon: 'jaune clair', skyBlue: 'bleu clair',
+  lightOrange: 'orange clair', lightPurple: 'violet clair',
+  lightGreen: 'vert clair', gray: 'gris'
+}
+
+/** Centre de la zone de bord correspondant à une étiquette. */
+export function edgePos(label: string): { x: number; y: number } | null {
+  const n = Number(label)
+  if (Number.isInteger(n)) {
+    if (n >= 1 && n <= 10) return { x: M + (n - 1) * S + S / 2, y: M / 2 }
+    if (n >= 11 && n <= 18) return { x: M + W * S + M / 2, y: M + (n - 11) * S + S / 2 }
+    return null
+  }
+  const c = label.charCodeAt(0)
+  if (c >= 65 && c <= 72) return { x: M / 2, y: M + (c - 65) * S + S / 2 }
+  if (c >= 73 && c <= 82) return { x: M + (c - 73) * S + S / 2, y: M + H * S + M / 2 }
+  return null
 }
 
 export const TOP = Array.from({ length: W }, (_, i) => String(i + 1))

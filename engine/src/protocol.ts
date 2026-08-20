@@ -11,6 +11,7 @@ export type ClientMsg =
   | { t: 'fire'; edge: string }
   | { t: 'guess'; placements: WirePlacement[] }
   | { t: 'resign' }
+  | { t: 'rematch' }
 
 export type Shot = {
   by: 'me' | 'them'
@@ -26,9 +27,10 @@ export type ServerMsg
   | { t: 'turn'; yours: boolean }
   | { t: 'shot'; shot: Shot }
   | { t: 'guessResult'; ok: boolean; by: 'me' | 'them' }
-  | { t: 'over'; won: boolean; solution: WirePlacement[] }
+  | { t: 'over'; won: boolean; reason: 'guess' | 'resign'; solution: WirePlacement[] }
   | { t: 'error'; code: ErrorCode }
   | { t: 'net'; up: boolean }
+  | { t: 'rematch'; ready: number }
 
 export type ErrorCode =
   | 'room_not_found' | 'room_full' | 'bad_token'

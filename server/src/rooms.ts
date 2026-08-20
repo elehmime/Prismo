@@ -12,6 +12,7 @@ type Player = {
   send: Send | null
   wire: WirePlacement[] | null
   placements: Placement[] | null
+  rematch: boolean
 }
 
 export type Room = {
@@ -57,14 +58,14 @@ export function createRoom(): { room: Room; player: Player } {
     touched: Date.now()
   }
   rooms.set(room.code, room)
-  const player: Player = { token: randomId(16), send: null, wire: null, placements: null }
+  const player: Player = { token: randomId(16), send: null, wire: null, placements: null, rematch: false }
   room.players.push(player)
   return { room, player }
 }
 
 export function addPlayer(room: Room): Player | null {
   if (room.players.length >= 2) return null
-  const player: Player = { token: randomId(16), send: null, wire: null, placements: null }
+  const player: Player = { token: randomId(16), send: null, wire: null, placements: null, rematch: false }
   room.players.push(player)
   room.touched = Date.now()
   return player
@@ -144,11 +145,31 @@ export function handle(room: Room, me: number, msg: ClientMsg): void {
         room.phase = 'over'
         const solutions = room.players.map(p => p.wire ?? [])
         room.players.forEach((p, i) => {
-          p.send?.({ t: 'over', won: i === me, solution: solutions[1 - i] ?? [] })
+          p.send?.({ t: 'over', won: i === me, reason: 'guess', solution: solutions[1 - i] ?? [] })
         })
       } else {
         room.turn = 1 - me
         broadcast(room, i => ({ t: 'turn', yours: i === room.turn }))
+      }
+      return
+    }
+
+    case 'rematch': {
+      if (room.phase !== 'over') return fail('wrong_phase')
+      player.rematch = true
+
+      const ready = room.players.filter(p => p.rematch).length
+      broadcast(room, () => ({ t: 'rematch', ready }))
+
+      if (ready === 2) {
+        room.players.forEach(p => {
+          p.wire = null
+          p.placements = null
+          p.rematch = false
+        })
+        room.phase = 'lobby'
+        room.turn = 0
+        broadcast(room, () => ({ t: 'phase', phase: 'lobby' }))
       }
       return
     }
@@ -158,7 +179,7 @@ export function handle(room: Room, me: number, msg: ClientMsg): void {
       room.phase = 'over'
       const solutions = room.players.map(p => p.wire ?? [])
       room.players.forEach((p, i) => {
-        p.send?.({ t: 'over', won: i !== me, solution: solutions[1 - i] ?? [] })
+        p.send?.({ t: 'over', won: i !== me, reason: 'resign', solution: solutions[1 - i] ?? [] })
       })
       return
     }

@@ -1,9 +1,11 @@
 import { useEffect, useReducer } from 'react'
 import { socket } from './lib/socket.js'
 import { reduce, initial } from './lib/game.js'
-import { Board } from './components/Board.js'
-import { randomPlacement } from '@prismo/engine'
 import { Placement } from './components/Placement.js'
+import { Duel } from './components/Duel.js'
+import { GameOver } from './components/GameOver.js'
+import { Board } from './components/Board.js'
+import { resolvePlacements } from '@prismo/engine'
 
 const codeFromUrl = (): string | null => {
   const m = location.pathname.match(/^\/r\/([A-Z0-9]{6})$/)
@@ -11,6 +13,8 @@ const codeFromUrl = (): string | null => {
 }
 
 let bootstrapped = false   
+
+
 
 export default function App() {
   const [state, dispatch] = useReducer(reduce, initial)
@@ -38,6 +42,12 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (state.phase === 'lobby' && state.code) {
+      localStorage.removeItem(`prismo-notes-${state.code}`)
+    }
+  }, [state.phase, state.code])
+
+  useEffect(() => {
     if (state.code && state.token) {
       localStorage.setItem('prismo', JSON.stringify({ code: state.code, token: state.token }))
       if (location.pathname === '/') history.replaceState(null, '', `/r/${state.code}`)
@@ -58,13 +68,6 @@ export default function App() {
   return (
     <div className="mx-auto max-w-md p-6 font-sans">
       <h1 className="mb-6 text-3xl font-bold">Prismo</h1>
-            <Board placements={randomPlacement() ?? []} className="mb-6 w-full" />
-
-      <div className="mb-4 text-sm">
-        <span className={state.net ? 'text-emerald-600' : 'text-red-600'}>
-          {state.net ? 'connecté' : 'hors ligne'}
-        </span>
-      </div>
 
       {!state.code && (
         <button
@@ -77,30 +80,69 @@ export default function App() {
 
       {state.code && (
         <div className="space-y-4">
-          <div className="rounded-lg border p-4">
-            <div className="text-xs uppercase text-slate-500">Lien d'invitation</div>
-            <div className="break-all font-mono text-sm">
-              {location.origin}/r/{state.code}
+          {!state.opponent && (
+            <div className="rounded-lg border p-4">
+              <div className="text-xs uppercase text-slate-500">Lien d'invitation</div>
+              <div className="break-all font-mono text-sm">
+                {location.origin}/r/{state.code}
+              </div>
+              <div className="mt-2 text-sm text-slate-500">En attente de l'adversaire…</div>
             </div>
-          </div>
+          )}
 
-                    <div className="text-sm">
-            Adversaire : {state.opponent ? 'présent' : 'en attente…'}
-          </div>
-
-          {state.opponent && state.phase !== 'playing' && state.phase !== 'over' && (
-            <Placement onSubmit={w => socket.send({ t: 'place', placements: w })} />
+          {state.opponent && !state.placed && state.phase !== 'playing' && state.phase !== 'over' && (
+            <Placement
+              onSubmit={w => {
+                dispatch({ t: 'localPlace', placements: w })
+                socket.send({ t: 'place', placements: w })
+              }}
+            />
           )}
 
           {state.phase === 'playing' && (
-            <div className="text-sm font-medium">
-              {state.yourTurn ? 'À toi de jouer' : "Tour de l'adversaire"}
-            </div>
+            <>
+              <div className="text-sm font-medium">
+                {state.yourTurn ? 'À toi de jouer' : "Tour de l'adversaire"}
+              </div>
+
+              {state.myPlacements && (
+                <div>
+                  <div className="mb-2 text-xs uppercase text-slate-500">Ma configuration</div>
+                  <Board
+                    placements={resolvePlacements(state.myPlacements) ?? []}
+                    className="w-full"
+                  />
+                </div>
+              )}
+
+              <Duel
+                code={state.code}
+                shots={state.shots}
+                yourTurn={state.yourTurn}
+                lastGuess={state.lastGuess}
+                onFire={edge => socket.send({ t: 'fire', edge })}
+                onGuess={w => socket.send({ t: 'guess', placements: w })}
+                onResign={() => socket.send({ t: 'resign' })}
+              />
+            </>
           )}
 
-          <button onClick={reset} className="text-sm text-slate-500 underline">
-            Quitter
-          </button>
+          {state.phase === 'over' && state.result && (
+            <GameOver
+              won={state.result.won}
+              reason={state.result.reason}
+              solution={state.result.solution}
+              ready={state.rematchReady}
+              onReplay={() => socket.send({ t: 'rematch' })}
+              onQuit={reset}
+            />
+          )}
+
+          {state.phase !== 'over' && (
+            <button onClick={reset} className="text-sm text-slate-500 underline">
+              Quitter
+            </button>
+          )}
         </div>
       )}
 

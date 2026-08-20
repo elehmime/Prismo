@@ -10,7 +10,7 @@ export type WirePlacement = {
 
 /** Reconstruit la géométrie à partir des seuls index. null si une référence est invalide. */
 export function resolvePlacements(wire: WirePlacement[]): Placement[] | null {
-  if (wire.length !== STANDARD_SET.length) return null
+  if (!Array.isArray(wire) || wire.length !== STANDARD_SET.length) return null
 
   const used = new Set<number>()
   const out: Placement[] = []
