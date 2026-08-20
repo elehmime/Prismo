@@ -4,7 +4,7 @@ import path from 'node:path'
 import express from 'express'
 import { existsSync } from 'node:fs'
 import { WebSocketServer, WebSocket } from 'ws'
-import type { ClientMsg, ServerMsg } from './protocol.js'
+import type { ClientMsg, ServerMsg } from '@prismo/engine'
 import { createRoom, getRoom, addPlayer, handle, detach, sweep } from './rooms.js'
 
 const PORT = Number(process.env.PORT ?? 3000)
@@ -47,7 +47,9 @@ wss.on('connection', (ws: WebSocket) => {
 
     if (msg.t === 'join') {
       const room = getRoom(msg.code)
-      if (!room) return send({ t: 'error', code: 'room_not_found' })
+      if (!room) {
+        return send({ t: 'error', code: 'room_not_found' })
+      }
       const player = addPlayer(room)
       if (!player) return send({ t: 'error', code: 'room_full' })
 
@@ -88,5 +90,4 @@ wss.on('connection', (ws: WebSocket) => {
 setInterval(() => sweep(), 5 * 60_000)
 
 server.listen(PORT, () => {
-  console.log(`orapa server on :${PORT}`)
 })

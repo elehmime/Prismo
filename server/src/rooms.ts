@@ -3,7 +3,7 @@ import {
   entryFromLabel, ALL_EDGES,
   type Placement, type WirePlacement
 } from '@prismo/engine'
-import type { ClientMsg, ServerMsg, Phase, ErrorCode } from './protocol.js'
+import type { ClientMsg, ServerMsg, Phase, ErrorCode } from '@prismo/engine'
 
 export type Send = (msg: ServerMsg) => void
 

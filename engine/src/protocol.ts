@@ -1,5 +1,5 @@
-import type { WirePlacement } from '@prismo/engine'
-import type { Beam } from '@prismo/engine'
+import type { WirePlacement } from './wire.js'
+import type { Beam } from './mix.js'
 
 export type Phase = 'lobby' | 'placing' | 'playing' | 'over'
 
@@ -28,6 +28,7 @@ export type ServerMsg
   | { t: 'guessResult'; ok: boolean; by: 'me' | 'them' }
   | { t: 'over'; won: boolean; solution: WirePlacement[] }
   | { t: 'error'; code: ErrorCode }
+  | { t: 'net'; up: boolean }
 
 export type ErrorCode =
   | 'room_not_found' | 'room_full' | 'bad_token'
