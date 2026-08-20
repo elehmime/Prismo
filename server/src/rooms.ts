@@ -2,7 +2,7 @@ import {
   buildGrid, traceRay, validate, resolvePlacements,
   entryFromLabel, ALL_EDGES,
   type Placement, type WirePlacement
-} from '@orapa/engine'
+} from '@prismo/engine'
 import type { ClientMsg, ServerMsg, Phase, ErrorCode } from './protocol.js'
 
 export type Send = (msg: ServerMsg) => void

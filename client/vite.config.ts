@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  optimizeDeps: { exclude: ['@orapa/engine'] },
+  optimizeDeps: { exclude: ['@prismo/engine'] },
   server: {
     proxy: {
       '/ws': { target: 'ws://localhost:3000', ws: true }

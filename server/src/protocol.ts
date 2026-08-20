@@ -1,5 +1,5 @@
-import type { WirePlacement } from '@orapa/engine'
-import type { Beam } from '@orapa/engine'
+import type { WirePlacement } from '@prismo/engine'
+import type { Beam } from '@prismo/engine'
 
 export type Phase = 'lobby' | 'placing' | 'playing' | 'over'
 

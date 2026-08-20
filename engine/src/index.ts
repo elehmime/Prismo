@@ -7,5 +7,3 @@ export * from './placement.js'
 export * from './random.js'
 export * from './edges.js'
 export * from './wire.js'
-
-export const ping = (): string => 'pong'

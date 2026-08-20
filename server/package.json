@@ -1,5 +1,5 @@
 {
-  "name": "@orapa/server",
+  "name": "@prismo/server",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     "start": "tsx src/index.ts"
   },
   "dependencies": {
-    "@orapa/engine": "*",
+    "@prismo/engine": "*",
     "express": "^5.1.0",
     "ws": "^8.18.0"
   }
