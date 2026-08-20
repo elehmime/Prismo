@@ -5,7 +5,7 @@ import express from 'express'
 import { existsSync } from 'node:fs'
 import { WebSocketServer, WebSocket } from 'ws'
 import type { ClientMsg, ServerMsg } from '@prismo/engine'
-import { createRoom, getRoom, addPlayer, handle, detach, sweep } from './rooms.js'
+import { createRoom, getRoom, addPlayer, handle, detach, sweep, historyFor } from './rooms.js'
 
 const PORT = Number(process.env.PORT ?? 3000)
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -69,8 +69,15 @@ wss.on('connection', (ws: WebSocket) => {
       room.players[me]!.send = send
       session = { code: room.code, me }
       send({ t: 'joined', code: room.code, token: msg.token, phase: room.phase })
-      if (room.phase === 'playing') send({ t: 'turn', yours: room.turn === me })
-      room.players[1 - me]?.send?.({ t: 'opponent', present: true })
+
+      if (room.phase === 'playing') {
+        send({ t: 'history', shots: historyFor(room, me), mine: room.players[me]!.wire ?? [] })
+        send({ t: 'turn', yours: room.turn === me })
+      }
+
+      const other = room.players[1 - me]
+      send({ t: 'opponent', present: Boolean(other) })
+      other?.send?.({ t: 'opponent', present: true })
       return
     }
 

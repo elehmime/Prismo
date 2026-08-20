@@ -14,17 +14,16 @@ const codeFromUrl = (): string | null => {
 
 let bootstrapped = false   
 
-
+const hasSession = (): boolean =>
+  Boolean(localStorage.getItem('prismo')) || Boolean(codeFromUrl())
 
 export default function App() {
   const [state, dispatch] = useReducer(reduce, initial)
 
   useEffect(() => {
     const off = socket.on(dispatch)
-    socket.connect()
 
-    if (!bootstrapped) {
-      bootstrapped = true
+    const identify = () => {
       const urlCode = codeFromUrl()
       const saved = localStorage.getItem('prismo')
       const session = saved
@@ -36,7 +35,22 @@ export default function App() {
       } else if (urlCode) {
         localStorage.removeItem('prismo')
         socket.send({ t: 'join', code: urlCode })
+      } else {
       }
+    }
+
+    socket.onReconnect(() => {
+      const saved = localStorage.getItem('prismo')
+      if (!saved) return
+      const session = JSON.parse(saved) as { code: string; token: string }
+      socket.send({ t: 'resume', code: session.code, token: session.token })
+    })
+
+    socket.connect()
+
+    if (!bootstrapped) {
+      bootstrapped = true
+      identify()
     }
     return off
   }, [])
@@ -54,12 +68,6 @@ export default function App() {
     }
   }, [state.code, state.token])
 
-    useEffect(() => {
-    if (state.error === 'room_not_found' || state.error === 'bad_token') {
-      localStorage.removeItem('prismo')
-    }
-  }, [state.error])
-
   const reset = () => {
     localStorage.removeItem('prismo')
     location.href = '/'
@@ -69,7 +77,7 @@ export default function App() {
     <div className="mx-auto max-w-md p-6 font-sans">
       <h1 className="mb-6 text-3xl font-bold">Prismo</h1>
 
-      {!state.code && (
+      {!state.code && !hasSession() && (
         <button
           onClick={() => socket.send({ t: 'create' })}
           className="w-full rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white"
@@ -78,15 +86,25 @@ export default function App() {
         </button>
       )}
 
+      {!state.code && hasSession() && !state.error && (
+        <div className="text-sm text-slate-400">Reconnexion…</div>
+      )}
+
       {state.code && (
         <div className="space-y-4">
-          {!state.opponent && (
+          {!state.opponent && state.phase === 'lobby' && (
             <div className="rounded-lg border p-4">
               <div className="text-xs uppercase text-slate-500">Lien d'invitation</div>
               <div className="break-all font-mono text-sm">
                 {location.origin}/r/{state.code}
               </div>
               <div className="mt-2 text-sm text-slate-500">En attente de l'adversaire…</div>
+            </div>
+          )}
+
+          {!state.opponent && state.phase !== 'lobby' && (
+            <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+              Ton adversaire s'est déconnecté. En attente de son retour…
             </div>
           )}
 
@@ -147,7 +165,22 @@ export default function App() {
       )}
 
       {state.error && (
-        <div className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">{state.error}</div>
+        <div className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">
+          {state.error === 'room_not_found' && "Cette partie n'existe plus. Le serveur a peut-être redémarré."}
+          {state.error === 'bad_token' && "Session invalide. Relance une partie."}
+          {state.error === 'room_full' && 'Cette partie est déjà complète.'}
+          {state.error === 'not_your_turn' && "Ce n'est pas ton tour."}
+          {state.error === 'invalid_placement' && 'Placement invalide.'}
+          {!['room_not_found', 'bad_token', 'room_full', 'not_your_turn', 'invalid_placement'].includes(state.error) && state.error}
+
+          {(state.error === 'room_not_found' || state.error === 'bad_token') && (
+            <div>
+              <button onClick={reset} className="mt-2 underline">
+                Nouvelle partie
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

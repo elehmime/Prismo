@@ -7,6 +7,8 @@ export class Socket {
   private listeners = new Set<Listener>()
   private queue: ClientMsg[] = []
   private retry = 0
+  private onOpen: (() => void) | null = null
+  private lastResume = 0
 
   connect(): void {
     if (this.ws && this.ws.readyState <= WebSocket.OPEN) return
@@ -18,6 +20,11 @@ export class Socket {
     ws.onopen = () => {
       this.retry = 0
       for (const m of this.queue.splice(0)) ws.send(JSON.stringify(m))
+      const now = Date.now()
+      if (now - this.lastResume > 500) {
+        this.lastResume = now
+        this.onOpen?.()
+      }
       this.emit({ t: 'net', up: true })
     }
 
@@ -42,6 +49,10 @@ export class Socket {
   on(fn: Listener): () => void {
     this.listeners.add(fn)
     return () => this.listeners.delete(fn)
+  }
+
+  onReconnect(fn: () => void): void {
+    this.onOpen = fn
   }
 
   private emit(msg: ServerMsg): void {

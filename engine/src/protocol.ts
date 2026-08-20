@@ -31,6 +31,7 @@ export type ServerMsg
   | { t: 'error'; code: ErrorCode }
   | { t: 'net'; up: boolean }
   | { t: 'rematch'; ready: number }
+  | { t: 'history'; shots: Shot[]; mine: WirePlacement[] }
 
 export type ErrorCode =
   | 'room_not_found' | 'room_full' | 'bad_token'

@@ -3,7 +3,7 @@ import {
   entryFromLabel, ALL_EDGES,
   type Placement, type WirePlacement
 } from '@prismo/engine'
-import type { ClientMsg, ServerMsg, Phase, ErrorCode } from '@prismo/engine'
+import type { ClientMsg, ServerMsg, Phase, ErrorCode, Shot, Beam } from '@prismo/engine'
 
 export type Send = (msg: ServerMsg) => void
 
@@ -21,6 +21,7 @@ export type Room = {
   phase: Phase
   turn: number
   touched: number
+  shots: Array<{ by: number; entry: string; exit: string | null; beam: Beam }>
 }
 
 const rooms = new Map<string, Room>()
@@ -55,7 +56,8 @@ export function createRoom(): { room: Room; player: Player } {
     players: [],
     phase: 'lobby',
     turn: 0,
-    touched: Date.now()
+    touched: Date.now(),
+    shots: []
   }
   rooms.set(room.code, room)
   const player: Player = { token: randomId(16), send: null, wire: null, placements: null, rematch: false }
@@ -125,6 +127,7 @@ export function handle(room: Room, me: number, msg: ClientMsg): void {
         }
       }))
 
+      room.shots.push({ by: me, entry: msg.edge, exit: result.exit, beam: result.beam })
       room.turn = 1 - me
       broadcast(room, i => ({ t: 'turn', yours: i === room.turn }))
       return
@@ -166,6 +169,7 @@ export function handle(room: Room, me: number, msg: ClientMsg): void {
           p.wire = null
           p.placements = null
           p.rematch = false
+          room.shots = []
         })
         room.phase = 'lobby'
         room.turn = 0
@@ -202,3 +206,11 @@ export function sweep(maxAgeMs = 30 * 60_000): void {
     if (now - room.touched > maxAgeMs) rooms.delete(code)
   }
 }
+
+export const historyFor = (room: Room, me: number): Shot[] =>
+  room.shots.map(s => ({
+    by: s.by === me ? 'me' : 'them',
+    entry: s.entry,
+    exit: s.exit,
+    beam: s.beam
+  }))

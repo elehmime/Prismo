@@ -36,6 +36,7 @@ export type Action = ServerMsg | { t: 'localPlace'; placements: WirePlacement[] 
 
 export function reduce(s: State, m: Action): State {
   if (m.t === 'localPlace') return { ...s, myPlacements: m.placements }
+  if (m.t !== 'error' && m.t !== 'net') s = { ...s, error: null }
 
   switch (m.t) {
     case 'net':
@@ -71,6 +72,8 @@ export function reduce(s: State, m: Action): State {
       return { ...s, error: m.code }
     case 'rematch':
       return { ...s, rematchReady: m.ready }
+    case 'history':
+      return { ...s, shots: m.shots, myPlacements: m.mine, placed: true }
     default:
       return s
   }
