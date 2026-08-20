@@ -3,6 +3,7 @@ import { socket } from './lib/socket.js'
 import { reduce, initial } from './lib/game.js'
 import { Board } from './components/Board.js'
 import { randomPlacement } from '@prismo/engine'
+import { Placement } from './components/Placement.js'
 
 const codeFromUrl = (): string | null => {
   const m = location.pathname.match(/^\/r\/([A-Z0-9]{6})$/)
@@ -83,10 +84,19 @@ export default function App() {
             </div>
           </div>
 
-          <div className="text-sm">
+                    <div className="text-sm">
             Adversaire : {state.opponent ? 'présent' : 'en attente…'}
           </div>
-          <div className="text-sm">Phase : {state.phase}</div>
+
+          {state.opponent && state.phase !== 'playing' && state.phase !== 'over' && (
+            <Placement onSubmit={w => socket.send({ t: 'place', placements: w })} />
+          )}
+
+          {state.phase === 'playing' && (
+            <div className="text-sm font-medium">
+              {state.yourTurn ? 'À toi de jouer' : "Tour de l'adversaire"}
+            </div>
+          )}
 
           <button onClick={reset} className="text-sm text-slate-500 underline">
             Quitter
