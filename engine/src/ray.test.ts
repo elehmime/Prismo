@@ -83,3 +83,16 @@ describe('réversibilité', () => {
     }
   })
 })
+
+describe('couleur du faisceau', () => {
+  it('deux pièces colorées donnent la teinte mélangée', () => {
+    const g = empty()
+    put(g, 4, 0, { kind: 'half', corner: 'NE' }, 'yellow')
+    put(g, 4, 3, { kind: 'half', corner: 'SE' }, 'blue')
+    expect(shoot(g, 'A').beam).toBe('green')
+  })
+
+  it('grille vide donne blanc', () => {
+    expect(shoot(empty(), 'A').beam).toBe('white')
+  })
+})

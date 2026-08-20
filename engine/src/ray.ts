@@ -1,6 +1,7 @@
 import type { Cell, Color, Corner } from './types.js'
 import { GRID_W, GRID_H } from './types.js'
 import { edgeLabel } from './edges.js'
+import { mix, type Beam } from './mix.js'
 
 export type Placed = { cell: Cell; color: Color }
 export type Grid = (Placed | null)[][]
@@ -10,6 +11,7 @@ export type Entry = { x: number; y: number; dir: Dir }
 
 export type RayResult = {
   exit: string | null
+  beam: Beam
   colors: Color[]
   path: Array<{ x: number; y: number }>
 }
@@ -32,7 +34,7 @@ export function traceRay(grid: Grid, entry: Entry, maxSteps = 500): RayResult {
 
   for (let step = 0; step < maxSteps; step++) {
     if (x < 0 || x >= GRID_W || y < 0 || y >= GRID_H) {
-      return { exit: edgeLabel(x, y, dx, dy), colors: [...colors], path }
+      return { exit: edgeLabel(x, y, dx, dy), beam: mix(colors), colors: [...colors], path }
     }
 
     const here = grid[y]?.[x] ?? null
@@ -61,5 +63,5 @@ export function traceRay(grid: Grid, entry: Entry, maxSteps = 500): RayResult {
     x += dx; y += dy
   }
 
-  return { exit: null, colors: [...colors], path }
+  return { exit: null, beam: mix(colors), colors: [...colors], path }
 }
