@@ -79,7 +79,7 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col items-center p-4 pt-8 font-sans">
-      <h1 className="mb-32 text-4xl font-bold text-slate-900 drop-shadow-sm">Prismo</h1>
+            <img src="/titre.png" alt="Prismo" className="mb-16 h-24" />
 
       <div
         className={
