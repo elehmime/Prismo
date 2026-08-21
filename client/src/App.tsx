@@ -105,9 +105,9 @@ export default function App() {
 
       {state.code && (
         <div className="space-y-4 w-full">
-          <div className="text-xs uppercase text-slate-500">Lien d'invitation :</div>
           {!state.opponent && state.phase === 'lobby' && (
             <div className="flex items-center gap-2 border p-4">
+              <div className="text-xs uppercase text-slate-500">Lien d'invitation :</div>
               <div className="min-w-0 flex-1 truncate font-mono text-sm">
                 {location.origin}/r/{state.code}
               </div>
@@ -131,9 +131,9 @@ export default function App() {
                   </svg>
                 )}
               </button>
+              <div className="mt-2 text-sm text-slate-500">En attente de l'adversaire…</div>
             </div>
           )}
-          <div className="mt-2 text-sm text-slate-500">En attente de l'adversaire…</div>
 
           {!state.opponent && state.phase !== 'lobby' && (
             <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
