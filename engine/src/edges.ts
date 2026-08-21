@@ -1,5 +1,5 @@
 import { GRID_W, GRID_H } from './types.js'
-import type { Dir, Entry } from './ray.js'
+import type { Entry } from './ray.js'
 
 /**
  * Repérage du plateau :

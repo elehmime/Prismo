@@ -21,7 +21,6 @@ const hasSession = (): boolean =>
 
 export default function App() {
   const [state, dispatch] = useReducer(reduce, initial)
-  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     const off = socket.on(dispatch)

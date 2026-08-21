@@ -1,5 +1,5 @@
 import { useRef, useState, useCallback } from 'react'
-import { M, S, W, H } from './render.js'
+import { M, S, W } from './render.js'
 
 export type DragState = { piece: number; dx: number; dy: number } | null
 
