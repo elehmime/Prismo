@@ -96,5 +96,6 @@ wss.on('connection', (ws: WebSocket) => {
 
 setInterval(() => sweep(), 5 * 60_000)
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`prismo server on :${PORT}`)
 })
