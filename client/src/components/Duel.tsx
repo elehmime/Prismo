@@ -2,12 +2,13 @@ import { useState, useCallback, useMemo, useEffect } from 'react'
 import { validate, ALL_EDGES, type WirePlacement, type Shot } from '@prismo/engine'
 import {
   BOARD_W, BOARD_H, M, S, W, H,
-  cellPoints, FILL, BEAM, BEAM_LABEL, edgePos,
-  TOP, RIGHT, LEFT, BOTTOM
+  cellPoints, FILL, BEAM, BEAM_LABEL, DARK_BEAMS, edgePos
 } from '../lib/render.js'
 import { useDrag } from '../lib/useDrag.js'
 import { Confirm } from './Confirm.js'
 import { resolve, clamp, rotateSlot, toWire, type Slot } from '../lib/slots.js'
+import { Button } from '@/components/ui/button'
+
 
 type Props = {
     code: string
@@ -83,22 +84,20 @@ export function Duel({ code, shots, yourTurn, lastGuess, onFire, onGuess, onResi
   return (
     <div className="space-y-4">
       <div className="flex gap-2 text-sm">
-        <button
+        <Button
           onClick={() => setMode('fire')}
-          className={`flex-1 rounded-lg px-3 py-2 font-medium ${
+          className={`flex-1 rounded-sm px-3 py-2 font-medium ${
             mode === 'fire' ? 'bg-slate-900 text-white' : 'border'
           }`}
         >
           Tirer
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() => { setMode('notes'); setPending(null) }}
-          className={`flex-1 rounded-lg px-3 py-2 font-medium ${
-            mode === 'notes' ? 'bg-slate-900 text-white' : 'border'
-          }`}
+          className="flex-1 rounded-sm bg-yellow-300 px-3 py-2 font-medium text-black hover:bg-yellow-400"
         >
           Notes
-        </button>
+        </Button>
       </div>
 
       <svg
@@ -159,13 +158,20 @@ export function Duel({ code, shots, yourTurn, lastGuess, onFire, onGuess, onResi
                 onClick={() => { if (mode === 'fire' && yourTurn) setPending(label) }}
               />
               {beam && (
-                <circle cx={pos.x} cy={pos.y} r={7} fill={BEAM[beam as keyof typeof BEAM]} stroke="#334155" strokeWidth={1} />
+                <rect
+                  x={r.x + 4} y={r.y + 4}
+                  width={r.w - 8} height={r.h - 8}
+                  rx={8}
+                  fill={BEAM[beam as keyof typeof BEAM]}
+                  stroke="#334155"
+                  strokeWidth={1}
+                />
               )}
               <text
                 x={pos.x} y={pos.y + 5}
                 fontSize={14}
                 textAnchor="middle"
-                fill={active ? '#fff' : beam ? '#0f172a' : '#475569'}
+                fill={active ? '#fff' : beam ? (DARK_BEAMS.has(beam) ? '#fff' : '#0f172a') : '#475569'}
                 pointerEvents="none"
               >
                 {label}
@@ -185,37 +191,37 @@ export function Duel({ code, shots, yourTurn, lastGuess, onFire, onGuess, onResi
 
       {mode === 'fire' && (
         <div className="flex gap-2">
-          <button
+          <Button
             onClick={fire}
             disabled={!yourTurn || !pending}
             className="flex-1 rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-40"
           >
             {pending ? `Tirer en ${pending}` : 'Choisis un point'}
-          </button>
+          </Button>
         </div>
       )}
 
       {mode === 'notes' && (
         <div className="space-y-2">
-          <button
+          <Button
             onClick={() => onGuess(toWire(slots))}
             disabled={!yourTurn || errors.length > 0}
-            className="w-full rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white disabled:opacity-40"
+            className="w-full rounded-sm bg-emerald-700 px-4 py-3 font-semibold text-white disabled:opacity-40"
           >
             Annoncer cette solution
-          </button>
+          </Button>
           <p className="text-sm text-slate-500">
             Une annonce fausse te coûte ton tour.
           </p>
         </div>
       )}
 
-      <button
+      <Button
         onClick={() => setAskResign(true)}
-        className="text-sm text-slate-400 underline"
+        className="text-sm"
       >
         Abandonner
-      </button>
+      </Button>
 
       <div className="space-y-1">
         <div className="text-xs uppercase text-slate-500">Mes tirs</div>

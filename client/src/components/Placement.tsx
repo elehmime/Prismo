@@ -3,6 +3,7 @@ import { validate, type WirePlacement } from '@prismo/engine'
 import { BOARD_W, BOARD_H, M, S, W, H, cellPoints, FILL, TOP, RIGHT, LEFT, BOTTOM } from '../lib/render.js'
 import { useDrag } from '../lib/useDrag.js'
 import { initialSlots, resolve, clamp, rotateSlot, toWire, type Slot } from '../lib/slots.js'
+import { Button } from '@/components/ui/button'
 
 type Props = { onSubmit: (w: WirePlacement[]) => void }
 
@@ -77,19 +78,22 @@ export function Placement({ onSubmit }: Props) {
       </svg>
 
       <div className="flex gap-2">
-        <button
+        <Button
+          variant="outline"
+          size="lg"
           onClick={() => setSlots(initialSlots())}
-          className="flex-1 rounded-lg border px-4 py-3 font-medium"
+          className="flex-1"
         >
           Aléatoire
-        </button>
-        <button
+        </Button>
+        <Button
+          size="lg"
           onClick={submit}
           disabled={errors.length > 0}
-          className="flex-1 rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-40"
+          className="flex-1"
         >
           Valider
-        </button>
+        </Button>
       </div>
 
       <p className="text-sm text-slate-500">

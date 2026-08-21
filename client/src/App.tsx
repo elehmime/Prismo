@@ -6,6 +6,8 @@ import { Duel } from './components/Duel.js'
 import { GameOver } from './components/GameOver.js'
 import { Board } from './components/Board.js'
 import { resolvePlacements } from '@prismo/engine'
+import { Button } from '@/components/ui/button'
+import { CopyButton } from './components/CopyButton.js'
 
 const codeFromUrl = (): string | null => {
   const m = location.pathname.match(/^\/r\/([A-Z0-9]{6})$/)
@@ -90,12 +92,13 @@ export default function App() {
       {!state.code && (!hasSession() || state.error) && (
         <>
           <div className="flex-1" />
-          <button
+          <Button
             onClick={() => socket.send({ t: 'create' })}
-            className="w-2/3 rounded-lg bg-slate-900 px-4 py-3 mb-10 font-semibold text-white"
+            className="w-2/3 h-1/5 mb-5 text-lg"
+            size="lg"
           >
             Créer une partie
-          </button>
+          </Button>
         </>
       )}
 
@@ -106,31 +109,14 @@ export default function App() {
       {state.code && (
         <div className="space-y-4 w-full">
           {!state.opponent && state.phase === 'lobby' && (
-            <div className="flex items-center gap-2 border p-4">
-              <div className="text-xs uppercase text-slate-500">Lien d'invitation :</div>
-              <div className="min-w-0 flex-1 truncate font-mono text-sm">
-                {location.origin}/r/{state.code}
+            <div>
+              <div className="text-l mb-5 uppercase text-slate-500">Lien d'invitation :</div>
+              <div className="flex rounded-sm items-center gap-2 border-2 p-2">
+                <div className="min-w-0 flex-1 truncate font-mono text-sm">
+                  {location.origin}/r/{state.code}
+                </div>
+                <CopyButton text={`${location.origin}/r/${state.code}`} className="shrink-0" />
               </div>
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(`${location.origin}/r/${state.code}`)
-                  setCopied(true)
-                  setTimeout(() => setCopied(false), 1500)
-                }}
-                aria-label="Copier le lien"
-                title="Copier le lien"
-                className="shrink-0 rounded p-1.5 text-slate-600 hover:bg-slate-100"
-              >
-                {copied ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
-                ) : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M8 16V18.8C8 19.9201 8 20.4802 8.21799 20.908C8.40973 21.2843 8.71569 21.5903 9.09202 21.782C9.51984 22 10.0799 22 11.2 22H18.8C19.9201 22 20.4802 22 20.908 21.782C21.2843 21.5903 21.5903 21.2843 21.782 20.908C22 20.4802 22 19.9201 22 18.8V11.2C22 10.0799 22 9.51984 21.782 9.09202C21.5903 8.71569 21.2843 8.40973 20.908 8.21799C20.4802 8 19.9201 8 18.8 8H16M5.2 16H12.8C13.9201 16 14.4802 16 14.908 15.782C15.2843 15.5903 15.5903 15.2843 15.782 14.908C16 14.4802 16 13.9201 16 12.8V5.2C16 4.0799 16 3.51984 15.782 3.09202C15.5903 2.71569 15.2843 2.40973 14.908 2.21799C14.4802 2 13.9201 2 12.8 2H5.2C4.0799 2 3.51984 2 3.09202 2.21799C2.71569 2.40973 2.40973 2.71569 2.21799 3.09202C2 3.51984 2 4.07989 2 5.2V12.8C2 13.9201 2 14.4802 2.21799 14.908C2.40973 15.2843 2.71569 15.5903 3.09202 15.782C3.51984 16 4.07989 16 5.2 16Z" />
-                  </svg>
-                )}
-              </button>
               <div className="mt-2 text-sm text-slate-500">En attente de l'adversaire…</div>
             </div>
           )}
@@ -150,21 +136,27 @@ export default function App() {
             />
           )}
 
+          {state.placed && state.phase !== 'playing' && state.phase !== 'over' && (
+            <div className=" p-4 text-l">
+              Placement enregistré. En attente de l'adversaire
+            </div>
+          )}
+
           {state.phase === 'playing' && (
             <>
-              <div className="text-sm font-medium">
-                {state.yourTurn ? 'À toi de jouer' : "Tour de l'adversaire"}
-              </div>
 
               {state.myPlacements && (
                 <div>
-                  <div className="mb-2 text-xs uppercase text-slate-500">Ma configuration</div>
+                  <div className="mb-2 text-center text-xs uppercase text-slate-500">Ma configuration</div>
                   <Board
                     placements={resolvePlacements(state.myPlacements) ?? []}
                     className="w-full"
                   />
                 </div>
               )}
+              <div className="text-sm font-medium">
+                {state.yourTurn ? 'À toi de jouer' : "Tour de l'adversaire"}
+              </div>
 
               <Duel
                 code={state.code}
@@ -190,9 +182,9 @@ export default function App() {
           )}
 
           {state.phase !== 'over' && (
-            <button onClick={reset} className="text-sm text-slate-500 underline">
+            <Button onClick={reset} className="text-sm ">
               Quitter
-            </button>
+            </Button>
           )}
         </div>
       )}

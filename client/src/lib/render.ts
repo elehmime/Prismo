@@ -7,6 +7,7 @@ export const H = 8
 
 export const BOARD_W = 2 * M + W * S
 export const BOARD_H = 2 * M + H * S
+export const DARK_BEAMS = new Set<string>(['black', 'blue', 'purple', 'green', 'red'])
 
 export const FILL: Record<Color, string> = {
   red: '#dc2626',
