@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { socket } from './lib/socket.js'
 import { reduce, initial } from './lib/game.js'
 import { Placement } from './components/Placement.js'
@@ -19,6 +19,7 @@ const hasSession = (): boolean =>
 
 export default function App() {
   const [state, dispatch] = useReducer(reduce, initial)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     const off = socket.on(dispatch)
@@ -69,21 +70,33 @@ export default function App() {
   }, [state.code, state.token])
 
   const reset = () => {
+    if (state.code) socket.send({ t: 'leave' })
     localStorage.removeItem('prismo')
-    location.href = '/'
+    setTimeout(() => { location.href = '/' }, 100)
   }
 
   return (
-    <div className="mx-auto max-w-md p-6 font-sans">
-      <h1 className="mb-6 text-3xl font-bold">Prismo</h1>
+    <div className="flex min-h-screen flex-col items-center p-4 pt-8 font-sans">
+      <h1 className="mb-32 text-4xl font-bold text-slate-900 drop-shadow-sm">Prismo</h1>
 
-      {!state.code && !hasSession() && (
-        <button
-          onClick={() => socket.send({ t: 'create' })}
-          className="w-full rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white"
-        >
-          Créer une partie
-        </button>
+      <div
+        className={
+          state.phase === 'lobby' && !state.opponent
+            ? 'flex h-[300px] w-[500px] flex-col items-center justify-center rounded-2xl bg-white/95 p-4 shadow-xl'
+            : 'w-full max-w-md rounded-2xl bg-white/95 p-6 shadow-xl'
+        }
+      >
+
+      {!state.code && (!hasSession() || state.error) && (
+        <>
+          <div className="flex-1" />
+          <button
+            onClick={() => socket.send({ t: 'create' })}
+            className="w-2/3 rounded-lg bg-slate-900 px-4 py-3 mb-10 font-semibold text-white"
+          >
+            Créer une partie
+          </button>
+        </>
       )}
 
       {!state.code && hasSession() && !state.error && (
@@ -91,16 +104,36 @@ export default function App() {
       )}
 
       {state.code && (
-        <div className="space-y-4">
+        <div className="space-y-4 w-full">
+          <div className="text-xs uppercase text-slate-500">Lien d'invitation :</div>
           {!state.opponent && state.phase === 'lobby' && (
-            <div className="rounded-lg border p-4">
-              <div className="text-xs uppercase text-slate-500">Lien d'invitation</div>
-              <div className="break-all font-mono text-sm">
+            <div className="flex items-center gap-2 border p-4">
+              <div className="min-w-0 flex-1 truncate font-mono text-sm">
                 {location.origin}/r/{state.code}
               </div>
-              <div className="mt-2 text-sm text-slate-500">En attente de l'adversaire…</div>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(`${location.origin}/r/${state.code}`)
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 1500)
+                }}
+                aria-label="Copier le lien"
+                title="Copier le lien"
+                className="shrink-0 rounded p-1.5 text-slate-600 hover:bg-slate-100"
+              >
+                {copied ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M8 16V18.8C8 19.9201 8 20.4802 8.21799 20.908C8.40973 21.2843 8.71569 21.5903 9.09202 21.782C9.51984 22 10.0799 22 11.2 22H18.8C19.9201 22 20.4802 22 20.908 21.782C21.2843 21.5903 21.5903 21.2843 21.782 20.908C22 20.4802 22 19.9201 22 18.8V11.2C22 10.0799 22 9.51984 21.782 9.09202C21.5903 8.71569 21.2843 8.40973 20.908 8.21799C20.4802 8 19.9201 8 18.8 8H16M5.2 16H12.8C13.9201 16 14.4802 16 14.908 15.782C15.2843 15.5903 15.5903 15.2843 15.782 14.908C16 14.4802 16 13.9201 16 12.8V5.2C16 4.0799 16 3.51984 15.782 3.09202C15.5903 2.71569 15.2843 2.40973 14.908 2.21799C14.4802 2 13.9201 2 12.8 2H5.2C4.0799 2 3.51984 2 3.09202 2.21799C2.71569 2.40973 2.40973 2.71569 2.21799 3.09202C2 3.51984 2 4.07989 2 5.2V12.8C2 13.9201 2 14.4802 2.21799 14.908C2.40973 15.2843 2.71569 15.5903 3.09202 15.782C3.51984 16 4.07989 16 5.2 16Z" />
+                  </svg>
+                )}
+              </button>
             </div>
           )}
+          <div className="mt-2 text-sm text-slate-500">En attente de l'adversaire…</div>
 
           {!state.opponent && state.phase !== 'lobby' && (
             <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
@@ -164,8 +197,8 @@ export default function App() {
         </div>
       )}
 
-      {state.error && (
-        <div className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">
+        {state.error && (
+          <div className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">
           {state.error === 'room_not_found' && "Cette partie n'existe plus. Le serveur a peut-être redémarré."}
           {state.error === 'bad_token' && "Session invalide. Relance une partie."}
           {state.error === 'room_full' && 'Cette partie est déjà complète.'}
@@ -180,8 +213,9 @@ export default function App() {
               </button>
             </div>
           )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -74,6 +74,8 @@ export function reduce(s: State, m: Action): State {
       return { ...s, rematchReady: m.ready }
     case 'history':
       return { ...s, shots: m.shots, myPlacements: m.mine, placed: true }
+    case 'opponentLeft':
+      return { ...initial, net: s.net, error: 'room_not_found' }
     default:
       return s
   }

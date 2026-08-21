@@ -117,15 +117,16 @@ export function handle(room: Room, me: number, msg: ClientMsg): void {
       if (!entry) return fail('invalid_edge')
 
       const result = traceRay(buildGrid(opponent.placements), entry)
-      broadcast(room, i => ({
+
+      player.send?.({
         t: 'shot',
         shot: {
-          by: i === me ? 'me' : 'them',
+          by: 'me',
           entry: msg.edge,
           exit: result.exit,
           beam: result.beam
         }
-      }))
+      })
 
       room.shots.push({ by: me, entry: msg.edge, exit: result.exit, beam: result.beam })
       room.turn = 1 - me
@@ -178,6 +179,12 @@ export function handle(room: Room, me: number, msg: ClientMsg): void {
       return
     }
 
+    case 'leave': {
+      opponent?.send?.({ t: 'opponentLeft' })
+      rooms.delete(room.code)
+      return
+    }
+
     case 'resign': {
       if (room.phase === 'over') return
       room.phase = 'over'
@@ -208,9 +215,6 @@ export function sweep(maxAgeMs = 30 * 60_000): void {
 }
 
 export const historyFor = (room: Room, me: number): Shot[] =>
-  room.shots.map(s => ({
-    by: s.by === me ? 'me' : 'them',
-    entry: s.entry,
-    exit: s.exit,
-    beam: s.beam
-  }))
+  room.shots
+    .filter(s => s.by === me)
+    .map(s => ({ by: 'me' as const, entry: s.entry, exit: s.exit, beam: s.beam }))

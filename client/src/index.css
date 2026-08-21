@@ -1,1 +1,5 @@
 @import "tailwindcss";
+
+body {
+  background: url('/prismo.png') center / cover no-repeat fixed;
+}

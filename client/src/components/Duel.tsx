@@ -57,17 +57,14 @@ export function Duel({ code, shots, yourTurn, lastGuess, onFire, onGuess, onResi
   const [askResign, setAskResign] = useState(false)
   const placements = useMemo(() => resolve(slots), [slots])
   const errors = useMemo(() => validate(placements), [placements])
-  const mine = useMemo(() => shots.filter(s => s.by === 'me'), [shots])
-
-  /** Couleur observée à chaque extrémité de bord, pour l'affichage. */
+  /** Couleur observée au point de sortie de chaque tir. */
   const marks = useMemo(() => {
     const m = new Map<string, string>()
-    for (const s of mine) {
-      m.set(s.entry, s.beam)
+    for (const s of shots) {
       if (s.exit) m.set(s.exit, s.beam)
     }
     return m
-  }, [mine])
+  }, [shots])
 
   const onMove = useCallback((piece: number, x: number, y: number) => {
     setSlots(prev => prev.map((s, i) => (i === piece ? clamp(i, s, x, y) : s)))
@@ -221,11 +218,10 @@ export function Duel({ code, shots, yourTurn, lastGuess, onFire, onGuess, onResi
       </button>
 
       <div className="space-y-1">
-        <div className="text-xs uppercase text-slate-500">Tirs</div>
+        <div className="text-xs uppercase text-slate-500">Mes tirs</div>
         {shots.length === 0 && <div className="text-sm text-slate-400">Aucun tir.</div>}
         {[...shots].reverse().map((s, i) => (
           <div key={i} className="flex items-center gap-2 text-sm">
-            <span className="w-10 text-slate-400">{s.by === 'me' ? 'toi' : 'lui'}</span>
             <span className="font-mono">{s.entry} → {s.exit ?? '—'}</span>
             <span
               className="inline-block h-4 w-4 rounded-full border border-slate-300"
@@ -235,6 +231,7 @@ export function Duel({ code, shots, yourTurn, lastGuess, onFire, onGuess, onResi
           </div>
         ))}
       </div>
+
       <Confirm
         open={askResign}
         title="Abandonner la partie ?"
