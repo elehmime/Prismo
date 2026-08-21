@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useReducer } from 'react'
 import { socket } from './lib/socket.js'
 import { reduce, initial } from './lib/game.js'
 import { Placement } from './components/Placement.js'
