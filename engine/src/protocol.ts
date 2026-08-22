@@ -36,6 +36,6 @@ export type ServerMsg
   | { t: 'opponentLeft' }
 
 export type ErrorCode =
-  | 'room_not_found' | 'room_full' | 'bad_token'
+  | 'room_not_found' | 'room_full' | 'bad_token' | 'opponent_left'
   | 'wrong_phase' | 'not_your_turn'
   | 'invalid_placement' | 'invalid_edge' | 'malformed'

@@ -194,7 +194,7 @@ export function Duel({ code, shots, yourTurn, lastGuess, onFire, onGuess, onResi
           <Button
             onClick={fire}
             disabled={!yourTurn || !pending}
-            className="flex-1 rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-40"
+            className="flex-1 rounded-sm bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-40"
           >
             {pending ? `Tirer en ${pending}` : 'Choisis un point'}
           </Button>

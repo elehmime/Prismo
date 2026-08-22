@@ -8,6 +8,7 @@ import { Board } from './components/Board.js'
 import { resolvePlacements } from '@prismo/engine'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from './components/CopyButton.js'
+import { PickleJar3D } from './components/PickleJar3D.tsx'
 
 const codeFromUrl = (): string | null => {
   const m = location.pathname.match(/^\/r\/([A-Z0-9]{6})$/)
@@ -70,6 +71,20 @@ export default function App() {
     }
   }, [state.code, state.token])
 
+  useEffect(() => {
+    if (!state.error) return
+    if (state.error === 'bad_token') return
+    const id = setTimeout(() => dispatch({ t: 'clearError' }), 5000)
+    return () => clearTimeout(id)
+  }, [state.error])
+
+  useEffect(() => {
+    if (state.error === 'opponent_left' || state.error === 'room_not_found') {
+      localStorage.removeItem('prismo')
+      history.replaceState(null, '', '/')
+    }
+  }, [state.error])
+
   const reset = () => {
     if (state.code) socket.send({ t: 'leave' })
     localStorage.removeItem('prismo')
@@ -78,12 +93,11 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col items-center p-4 pt-8 font-sans">
-            <img src="/titre.png" alt="Prismo" className="mb-16 h-24" />
-
+      <img src="/titre.png" alt="Prismo" className="mb-16 h-24" />
       <div
         className={
           state.phase === 'lobby' && !state.opponent
-            ? 'flex h-[300px] w-[500px] flex-col items-center justify-center rounded-2xl bg-white/95 p-4 shadow-xl'
+            ? 'flex h-[300px] w-[500px] flex-col items-center justify-center rounded-2xl bg-white/95 p-4 shadow-xl border'
             : 'w-full max-w-md rounded-2xl bg-white/95 p-6 shadow-xl'
         }
       >
@@ -91,9 +105,11 @@ export default function App() {
       {!state.code && (!hasSession() || state.error) && (
         <>
           <div className="flex-1" />
+          <PickleJar3D size={140} speed={12} className="mb-5" />
+          {/* <img src="/cristal.png" alt="Prismo" className="mb-14 h-30" /> */}
           <Button
             onClick={() => socket.send({ t: 'create' })}
-            className="w-2/3 h-1/5 mb-5 text-lg"
+            className="w-2/3 h-1/5 mt-5 text-lg mb-5"
             size="lg"
           >
             Créer une partie
@@ -190,20 +206,14 @@ export default function App() {
 
         {state.error && (
           <div className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">
-          {state.error === 'room_not_found' && "Cette partie n'existe plus. Le serveur a peut-être redémarré."}
+          {state.error === 'room_not_found' && "Cette partie n'existe plus."}
           {state.error === 'bad_token' && "Session invalide. Relance une partie."}
           {state.error === 'room_full' && 'Cette partie est déjà complète.'}
           {state.error === 'not_your_turn' && "Ce n'est pas ton tour."}
           {state.error === 'invalid_placement' && 'Placement invalide.'}
-          {!['room_not_found', 'bad_token', 'room_full', 'not_your_turn', 'invalid_placement'].includes(state.error) && state.error}
+          {state.error === 'opponent_left' && "Ton adversaire a quitté la partie."}
+          {!['room_not_found', 'bad_token', 'room_full', 'not_your_turn', 'invalid_placement', 'opponent_left'].includes(state.error) && state.error}
 
-          {(state.error === 'room_not_found' || state.error === 'bad_token') && (
-            <div>
-              <button onClick={reset} className="mt-2 underline">
-                Nouvelle partie
-              </button>
-            </div>
-          )}
           </div>
         )}
       </div>

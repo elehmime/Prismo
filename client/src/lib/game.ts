@@ -32,7 +32,9 @@ export const initial: State = {
   rematchReady: 0
 }
 
-export type Action = ServerMsg | { t: 'localPlace'; placements: WirePlacement[] }
+export type Action = ServerMsg
+  | { t: 'localPlace'; placements: WirePlacement[] }
+  | { t: 'clearError' }
 
 export function reduce(s: State, m: Action): State {
   if (m.t === 'localPlace') return { ...s, myPlacements: m.placements }
@@ -58,8 +60,8 @@ export function reduce(s: State, m: Action): State {
         }
       }
       return { ...s, phase: m.phase, placed: m.phase === 'placing' ? true : s.placed }
-    case 'opponent':
-      return { ...s, opponent: m.present }
+    case 'opponentLeft':
+      return { ...initial, net: s.net, error: 'opponent_left' }
     case 'turn':
       return { ...s, yourTurn: m.yours }
     case 'shot':
@@ -74,8 +76,10 @@ export function reduce(s: State, m: Action): State {
       return { ...s, rematchReady: m.ready }
     case 'history':
       return { ...s, shots: m.shots, myPlacements: m.mine, placed: true }
-    case 'opponentLeft':
-      return { ...initial, net: s.net, error: 'room_not_found' }
+    case 'opponent':
+      return { ...s, opponent: m.present }
+    case 'clearError':
+      return { ...s, error: null }
     default:
       return s
   }

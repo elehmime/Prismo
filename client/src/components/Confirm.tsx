@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+
 type Props = {
   open: boolean
   title: string
@@ -22,27 +24,29 @@ export function Confirm({
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-xs rounded-xl bg-white p-5 shadow-xl"
+        className="w-full max-w-xs rounded-sm bg-white p-5 shadow-xl border-2"
         onClick={e => e.stopPropagation()}
       >
         <div className="text-lg font-semibold">{title}</div>
         {message && <p className="mt-2 text-sm text-slate-600">{message}</p>}
 
         <div className="mt-5 flex gap-2">
-          <button
+          <Button
             onClick={onCancel}
-            className="flex-1 rounded-lg border px-4 py-2.5 font-medium"
+            className="flex-1 rounded-sm border px-4 py-2.5 font-medium"
           >
             Non
-          </button>
-          <button
-            onClick={onConfirm}
-            className={`flex-1 rounded-lg px-4 py-2.5 font-semibold text-white ${
-              danger ? 'bg-red-600' : 'bg-slate-900'
-            }`}
-          >
+          </Button>
+<Button
+  onClick={onConfirm}
+  className={`flex-1 rounded-sm px-4 py-2.5 font-semibold text-white border-2 transition-colors ${
+    danger
+      ? 'bg-[#fbb1b1] border-[#ff7070] hover:bg-[#ff7070]'
+      : 'bg-slate-900 border-slate-950 hover:bg-slate-800'
+  }`}
+>
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
