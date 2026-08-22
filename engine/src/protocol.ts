@@ -34,6 +34,7 @@ export type ServerMsg
   | { t: 'rematch'; ready: number }
   | { t: 'history'; shots: Shot[]; mine: WirePlacement[] }
   | { t: 'opponentLeft' }
+  | { t: 'incoming'; path: Array<{ x: number; y: number; beam: Beam }>; beam: Beam }
 
 export type ErrorCode =
   | 'room_not_found' | 'room_full' | 'bad_token' | 'opponent_left'

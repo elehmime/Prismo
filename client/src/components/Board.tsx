@@ -1,12 +1,14 @@
 import type { Placement } from '@prismo/engine'
 import { BOARD_W, BOARD_H, M, S, W, H, toPolys, TOP, RIGHT, LEFT, BOTTOM } from '../lib/render.js'
+import { LaserBeam, type Incoming } from './LaserBeam.js'
 
 type Props = {
   placements?: Placement[]
   className?: string
+  incoming?: Incoming | null
 }
 
-export function Board({ placements = [], className }: Props) {
+export function Board({ placements = [], className, incoming }: Props) {
   const polys = toPolys(placements)
 
   return (
@@ -20,6 +22,8 @@ export function Board({ placements = [], className }: Props) {
       {polys.map(p => (
         <polygon key={p.key} points={p.points} fill={p.fill} />
       ))}
+
+      <LaserBeam incoming={incoming} />
 
       <g stroke="#cbd5e1" strokeWidth={1}>
         {Array.from({ length: W + 1 }, (_, i) => (

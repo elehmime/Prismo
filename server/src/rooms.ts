@@ -128,6 +128,7 @@ export function handle(room: Room, me: number, msg: ClientMsg): void {
         }
       })
 
+      opponent.send?.({ t: 'incoming', path: result.path, beam: result.beam })
       room.shots.push({ by: me, entry: msg.edge, exit: result.exit, beam: result.beam })
       room.turn = 1 - me
       broadcast(room, i => ({ t: 'turn', yours: i === room.turn }))

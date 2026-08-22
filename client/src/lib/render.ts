@@ -56,7 +56,7 @@ export function toPolys(placements: Placement[]): Poly[] {
 import type { Beam } from '@prismo/engine'
 
 export const BEAM: Record<Beam, string> = {
-  white: '#f8fafc', red: '#dc2626', yellow: '#eab308', blue: '#2563eb',
+  white: '#cbd5e1', red: '#dc2626', yellow: '#eab308', blue: '#2563eb',
   orange: '#f97316', purple: '#9333ea', green: '#16a34a', black: '#0f172a',
   pink: '#f9a8d4', lemon: '#fef08a', skyBlue: '#7dd3fc',
   lightOrange: '#fdba74', lightPurple: '#d8b4fe', lightGreen: '#86efac', gray: '#94a3b8'

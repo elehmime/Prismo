@@ -13,7 +13,7 @@ export type RayResult = {
   exit: string | null
   beam: Beam
   colors: Color[]
-  path: Array<{ x: number; y: number }>
+  path: Array<{ x: number; y: number; beam: Beam }>
 }
 
 /** Faces plates d'un demi-carré : les deux côtés adjacents à l'angle droit. */
@@ -30,7 +30,7 @@ export function traceRay(grid: Grid, entry: Entry, maxSteps = 500): RayResult {
   let { x, y } = entry
   let { dx, dy } = entry.dir
   const colors = new Set<Color>()
-  const path: Array<{ x: number; y: number }> = []
+  const path: Array<{ x: number; y: number; beam: Beam }> = []
 
   for (let step = 0; step < maxSteps; step++) {
     if (x < 0 || x >= GRID_W || y < 0 || y >= GRID_H) {
@@ -38,7 +38,7 @@ export function traceRay(grid: Grid, entry: Entry, maxSteps = 500): RayResult {
     }
 
     const here = grid[y]?.[x] ?? null
-    path.push({ x, y })
+      path.push({ x, y, beam: mix(colors) })
 
     if (here) {
       colors.add(here.color)

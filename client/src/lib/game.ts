@@ -14,6 +14,7 @@ export type State = {
   placed: boolean
   rematchReady: number
   myPlacements: WirePlacement[] | null
+  incoming: { path: Array<{ x: number; y: number; beam: string }>; beam: string; id: number } | null
 }
 
 export const initial: State = {
@@ -29,6 +30,7 @@ export const initial: State = {
   lastGuess: null,
   placed: false,
   myPlacements: null,
+  incoming: null,
   rematchReady: 0
 }
 
@@ -80,6 +82,8 @@ export function reduce(s: State, m: Action): State {
       return { ...s, opponent: m.present }
     case 'clearError':
       return { ...s, error: null }
+    case 'incoming':
+      return { ...s, incoming: { path: m.path, beam: m.beam, id: Date.now() } }
     default:
       return s
   }

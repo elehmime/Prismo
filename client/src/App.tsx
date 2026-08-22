@@ -165,6 +165,7 @@ export default function App() {
                   <div className="mb-2 text-center text-xs uppercase text-slate-500">Ma configuration</div>
                   <Board
                     placements={resolvePlacements(state.myPlacements) ?? []}
+                    incoming={state.incoming}
                     className="w-full"
                   />
                 </div>
