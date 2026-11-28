@@ -3,7 +3,7 @@ import {
   entryFromLabel, ALL_EDGES,
   type Placement, type WirePlacement
 } from '@prismo/engine'
-import type { ClientMsg, ServerMsg, Phase, ErrorCode, Shot, Beam } from '@prismo/engine'
+import type { ClientMsg, ServerMsg, Phase, ErrorCode, Shot, Beam, Snapshot } from '@prismo/engine'
 
 export type Send = (msg: ServerMsg) => void
 
@@ -22,6 +22,8 @@ export type Room = {
   turn: number
   touched: number
   shots: Array<{ by: number; entry: string; exit: string | null; beam: Beam }>
+  /** Fin de partie : index du gagnant et raison (null tant que la partie n'est pas finie). */
+  result: { winner: number; reason: 'guess' | 'resign' } | null
 }
 
 const rooms = new Map<string, Room>()
@@ -57,7 +59,8 @@ export function createRoom(): { room: Room; player: Player } {
     phase: 'lobby',
     turn: 0,
     touched: Date.now(),
-    shots: []
+    shots: [],
+    result: null
   }
   rooms.set(room.code, room)
   const player: Player = { token: randomId(16), send: null, wire: null, placements: null, rematch: false }
@@ -148,6 +151,7 @@ export function handle(room: Room, me: number, msg: ClientMsg): void {
 
       if (ok) {
         room.phase = 'over'
+        room.result = { winner: me, reason: 'guess' }
         const solutions = room.players.map(p => p.wire ?? [])
         room.players.forEach((p, i) => {
           p.send?.({ t: 'over', won: i === me, reason: 'guess', solution: solutions[1 - i] ?? [] })
@@ -171,8 +175,9 @@ export function handle(room: Room, me: number, msg: ClientMsg): void {
           p.wire = null
           p.placements = null
           p.rematch = false
-          room.shots = []
         })
+        room.shots = []
+        room.result = null
         room.phase = 'lobby'
         room.turn = 0
         broadcast(room, () => ({ t: 'phase', phase: 'lobby' }))
@@ -189,6 +194,7 @@ export function handle(room: Room, me: number, msg: ClientMsg): void {
     case 'resign': {
       if (room.phase === 'over') return
       room.phase = 'over'
+      room.result = { winner: 1 - me, reason: 'resign' }
       const solutions = room.players.map(p => p.wire ?? [])
       room.players.forEach((p, i) => {
         p.send?.({ t: 'over', won: i !== me, reason: 'resign', solution: solutions[1 - i] ?? [] })
@@ -201,10 +207,40 @@ export function handle(room: Room, me: number, msg: ClientMsg): void {
   }
 }
 
-export function detach(room: Room, me: number): void {
+/**
+ * Détache une connexion d'un joueur. On ne fait rien si le joueur a déjà été
+ * repris par une connexion plus récente : sans cette vérification, la fermeture
+ * tardive de l'ancienne socket (fréquente sur Safari/Firefox/mobile, ou quand le
+ * client se reconnecte avant que le serveur n'ait détecté la coupure) effaçait le
+ * `send` de la NOUVELLE connexion, et le joueur ne recevait plus aucune mise à jour.
+ */
+export function detach(room: Room, me: number, send: Send): void {
   const player = room.players[me]
-  if (player) player.send = null
+  if (!player || player.send !== send) return
+  player.send = null
   room.players[1 - me]?.send?.({ t: 'opponent', present: false })
+}
+
+/** État complet vu par le joueur `me`, pour resynchroniser un client. */
+export function snapshotFor(room: Room, me: number): Snapshot {
+  const player = room.players[me]
+  const other = room.players[1 - me]
+  return {
+    phase: room.phase,
+    opponent: Boolean(other?.send),
+    yourTurn: room.phase === 'playing' && room.turn === me,
+    placed: Boolean(player?.placements),
+    mine: player?.wire ?? null,
+    shots: historyFor(room, me),
+    rematchReady: room.players.filter(p => p.rematch).length,
+    result: room.phase === 'over' && room.result
+      ? {
+          won: room.result.winner === me,
+          reason: room.result.reason,
+          solution: other?.wire ?? []
+        }
+      : null
+  }
 }
 
 /** Purge des parties inactives. */

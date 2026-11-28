@@ -15,7 +15,8 @@ const codeFromUrl = (): string | null => {
   return m?.[1] ?? null
 }
 
-let bootstrapped = false   
+/** Le lien d'invitation n'est utilisé qu'une fois par chargement de page. */
+let joinTried = false
 
 const hasSession = (): boolean =>
   Boolean(localStorage.getItem('prismo')) || Boolean(codeFromUrl())
@@ -26,35 +27,26 @@ export default function App() {
   useEffect(() => {
     const off = socket.on(dispatch)
 
-    const identify = () => {
+    // Exécuté à chaque ouverture de socket (et à chaque resync) : on reprend la
+    // session sauvegardée, ce qui renvoie un snapshot complet de la partie.
+    socket.onReconnect(fresh => {
       const urlCode = codeFromUrl()
-      const saved = localStorage.getItem('prismo')
-      const session = saved
-        ? (JSON.parse(saved) as { code: string; token: string })
-        : null
+      let session: { code: string; token: string } | null = null
+      try {
+        const saved = localStorage.getItem('prismo')
+        session = saved ? (JSON.parse(saved) as { code: string; token: string }) : null
+      } catch { /* session illisible */ }
 
       if (session && (!urlCode || urlCode === session.code)) {
         socket.send({ t: 'resume', code: session.code, token: session.token })
-      } else if (urlCode) {
+      } else if (urlCode && fresh && !joinTried) {
+        joinTried = true
         localStorage.removeItem('prismo')
         socket.send({ t: 'join', code: urlCode })
-      } else {
       }
-    }
-
-    socket.onReconnect(() => {
-      const saved = localStorage.getItem('prismo')
-      if (!saved) return
-      const session = JSON.parse(saved) as { code: string; token: string }
-      socket.send({ t: 'resume', code: session.code, token: session.token })
     })
 
     socket.connect()
-
-    if (!bootstrapped) {
-      bootstrapped = true
-      identify()
-    }
     return off
   }, [])
 

@@ -13,12 +13,25 @@ export type ClientMsg =
   | { t: 'resign' }
   | { t: 'rematch' }
   | { t: 'leave' }
+  | { t: 'ping' }
 
 export type Shot = {
   by: 'me' | 'them'
   entry: string
   exit: string | null
   beam: Beam
+}
+
+/** État complet d'un joueur, renvoyé à chaque (re)connexion pour resynchroniser le client. */
+export type Snapshot = {
+  phase: Phase
+  opponent: boolean
+  yourTurn: boolean
+  placed: boolean
+  mine: WirePlacement[] | null
+  shots: Shot[]
+  rematchReady: number
+  result: { won: boolean; reason: 'guess' | 'resign'; solution: WirePlacement[] } | null
 }
 
 export type ServerMsg
@@ -32,7 +45,8 @@ export type ServerMsg
   | { t: 'error'; code: ErrorCode }
   | { t: 'net'; up: boolean }
   | { t: 'rematch'; ready: number }
-  | { t: 'history'; shots: Shot[]; mine: WirePlacement[] }
+  | { t: 'sync'; snapshot: Snapshot }
+  | { t: 'pong' }
   | { t: 'opponentLeft' }
   | { t: 'incoming'; path: Array<{ x: number; y: number; beam: Beam }>; beam: Beam }
 

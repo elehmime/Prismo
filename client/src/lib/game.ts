@@ -76,8 +76,21 @@ export function reduce(s: State, m: Action): State {
       return { ...s, error: m.code }
     case 'rematch':
       return { ...s, rematchReady: m.ready }
-    case 'history':
-      return { ...s, shots: m.shots, myPlacements: m.mine, placed: true }
+    case 'sync': {
+      const x = m.snapshot
+      return {
+        ...s,
+        phase: x.phase,
+        opponent: x.opponent,
+        yourTurn: x.yourTurn,
+        placed: x.placed,
+        myPlacements: x.mine ?? (x.phase === 'lobby' ? null : s.myPlacements),
+        shots: x.shots,
+        rematchReady: x.rematchReady,
+        result: x.result,
+        lastGuess: x.phase === s.phase ? s.lastGuess : null
+      }
+    }
     case 'opponent':
       return { ...s, opponent: m.present }
     case 'clearError':
