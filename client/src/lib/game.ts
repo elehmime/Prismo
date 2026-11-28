@@ -14,7 +14,13 @@ export type State = {
   placed: boolean
   rematchReady: number
   myPlacements: WirePlacement[] | null
-  incoming: { path: Array<{ x: number; y: number; beam: string }>; beam: string; id: number } | null
+  incoming: {
+    path: Array<{ x: number; y: number; beam: string }>
+    beam: string
+    entry?: string
+    exit?: string | null
+    id: number
+  } | null
 }
 
 export const initial: State = {
@@ -96,7 +102,7 @@ export function reduce(s: State, m: Action): State {
     case 'clearError':
       return { ...s, error: null }
     case 'incoming':
-      return { ...s, incoming: { path: m.path, beam: m.beam, id: Date.now() } }
+      return { ...s, incoming: { path: m.path, beam: m.beam, entry: m.entry, exit: m.exit, id: Date.now() } }
     default:
       return s
   }

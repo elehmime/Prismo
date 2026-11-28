@@ -23,8 +23,6 @@ export function Board({ placements = [], className, incoming }: Props) {
         <polygon key={p.key} points={p.points} fill={p.fill} />
       ))}
 
-      <LaserBeam incoming={incoming} />
-
       <g stroke="#cbd5e1" strokeWidth={1}>
         {Array.from({ length: W + 1 }, (_, i) => (
           <line key={`v${i}`} x1={M + i * S} y1={M} x2={M + i * S} y2={M + H * S} />
@@ -38,6 +36,8 @@ export function Board({ placements = [], className, incoming }: Props) {
         x={M} y={M} width={W * S} height={H * S}
         fill="none" stroke="#0f172a" strokeWidth={2}
       />
+
+      <LaserBeam incoming={incoming} />
 
       <g fontSize={16} fill="#475569" textAnchor="middle" fontFamily="ui-sans-serif, system-ui">
         {TOP.map((l, i) => (
