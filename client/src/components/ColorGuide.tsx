@@ -92,11 +92,11 @@ export function ColorGuide() {
     <>
       <Button
         onClick={() => setOpen(true)}
-        className="rounded-sm border px-3 py-1.5 text-sm font-medium"
+        className="rounded-sm border p-2"
         aria-label="Voir toutes les couleurs"
+        title="Couleurs du rayon"
       >
-        <Palette className="size-4" />
-        Couleurs
+        <Palette className="size-5" />
       </Button>
 
       {open && (
