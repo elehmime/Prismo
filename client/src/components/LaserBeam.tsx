@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import { BEAM, M, S, W, H } from '../lib/render.js'
+import { BEAM, M, S, W, H, BOARD_W, BOARD_H } from '../lib/render.js'
 import { buildLaserPath, coloredSlices, pointAt, type Pt } from '../lib/laser.js'
 
 export type Incoming = {
@@ -14,33 +14,68 @@ type Props = {
   incoming?: Incoming | null
   /** Vitesse de la tête du rayon, en unités SVG par seconde (une case = 40). */
   speed?: number
-  /** Longueur de la traîne lumineuse, en unités SVG. */
+  /** Longueur du faisceau visible derrière la tête, en unités SVG. */
   trail?: number
 }
 
 /** Durée maximale du trajet : les très longs rebonds accélèrent un peu. */
 const MAX_TRAVEL_MS = 3800
-/** Fondu de la trace laissée par le rayon, une fois sorti. */
-const FADE_MS = 900
-/** Durée de vie d'une étincelle sur un rebond. */
-const SPARK_MS = 420
-/** Nombre de tranches de la traîne (dégradé de transparence). */
-const SLICES = 14
+/** Extinction une fois le rayon sorti. */
+const FADE_MS = 700
+/** Durée de vie d'un éclat sur un rebond. */
+const FLARE_MS = 500
+/** Tranches du faisceau : seule la queue s'estompe, le reste est plein. */
+const SLICES = 16
+/** Part du faisceau (côté queue) qui s'estompe. */
+const TAIL_FADE = 0.45
+/** Assombrissement du plateau pendant le tir : le néon a besoin d'un fond sombre. */
+const DARK = 0.84
 
 const color = (beam: string) => BEAM[beam as keyof typeof BEAM] ?? BEAM.white
 const pts = (p: Pt[]) => p.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ')
 const easeOut = (t: number) => 1 - (1 - t) ** 3
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
 
-/** Teintes claires : il leur faut un contour plus marqué pour rester visibles sur fond blanc. */
-const LIGHT = new Set(['white', 'lemon', 'pink', 'skyBlue', 'lightOrange', 'lightPurple', 'lightGreen', 'yellow'])
-const edge = (beam: string) => (LIGHT.has(beam) ? 0.22 : 0.06)
-/** Voile sombre posé sur le plateau pendant le tir, pour faire ressortir la lumière. */
-const VEIL = 0.2
+/** Mélange une couleur hexadécimale avec du blanc (cœur du néon). */
+const toWhite = (hex: string, k: number) => {
+  const n = parseInt(hex.slice(1), 16)
+  const ch = (s: number) => Math.round(((n >> s) & 255) + (255 - ((n >> s) & 255)) * k)
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`
+}
+
+/** Teintes des trois couches du néon. Le noir garde un cœur noir, souligné d'un liseré clair. */
+const neon = (c: string) => c === BEAM.black
+  ? { halo: '#cbd5e1', glow: '#94a3b8', core: '#020617' }
+  : { halo: c, glow: c, core: toWhite(c, 0.7) }
 
 const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function LaserBeam({ incoming, speed = 340, trail = 100 }: Props) {
+/** Étoile scintillante : deux grandes branches, deux petites en diagonale, halo et point blanc. */
+function Flare({ p, c, r, a, spin, blur }: { p: Pt; c: string; r: number; a: number; spin: number; blur: string }) {
+  const spike = (len: number, w: number) => `0,${-len} ${w},0 0,${len} ${-w},0`
+  return (
+    <g transform={`translate(${p.x} ${p.y}) rotate(${spin})`} opacity={a}>
+      <circle r={r * 0.9} fill={neon(c).halo} fillOpacity={0.55} filter={`url(#${blur})`} />
+      <g fill={neon(c).halo} filter={`url(#${blur})`} opacity={0.9}>
+        <polygon points={spike(r * 2.4, r * 0.22)} />
+        <polygon points={spike(r * 2.4, r * 0.22)} transform="rotate(90)" />
+      </g>
+      <g fill={toWhite(c, 0.75)}>
+        <polygon points={spike(r * 2, r * 0.09)} />
+        <polygon points={spike(r * 2, r * 0.09)} transform="rotate(90)" />
+        <polygon points={spike(r * 1.05, r * 0.07)} transform="rotate(45)" opacity={0.8} />
+        <polygon points={spike(r * 1.05, r * 0.07)} transform="rotate(-45)" opacity={0.8} />
+      </g>
+      <circle r={r * 0.32} fill="#fff" />
+    </g>
+  )
+}
+
+export function LaserBeam({ incoming, speed = 340, trail = 260 }: Props) {
   const uid = useId().replace(/:/g, '')
   const laser = useMemo(
     () => incoming ? buildLaserPath(incoming.path, incoming.beam, incoming.entry, incoming.exit) : null,
@@ -55,7 +90,7 @@ export function LaserBeam({ incoming, speed = 340, trail = 100 }: Props) {
 
   useEffect(() => {
     if (!laser) { setT(null); return }
-    const end = (still ? 0 : travel) + FADE_MS + (still ? 600 : 0)
+    const end = still ? 1400 + FADE_MS : travel + FADE_MS
     let raf = 0
     const t0 = performance.now()
     const tick = (now: number) => {
@@ -70,109 +105,83 @@ export function LaserBeam({ incoming, speed = 340, trail = 100 }: Props) {
 
   if (!laser || t === null) return null
 
-  const glow = `laser-glow-${uid}`
-  const soft = `laser-soft-${uid}`
+  const wide = `laser-wide-${uid}`
+  const near = `laser-near-${uid}`
 
-  // Accessibilité : sans animation, on montre directement la trajectoire complète.
-  if (still) {
-    const a = t < 600 ? 1 : 1 - (t - 600) / FADE_MS
-    return (
-      <g opacity={a} fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
-        {coloredSlices(laser, 0, laser.total).map((s, i) => (
-          <polyline key={i} points={pts(s.pts)} stroke={color(s.color)} strokeWidth={4} />
-        ))}
-      </g>
-    )
-  }
+  // Sans animation : la trajectoire complète s'affiche puis s'éteint.
+  const head = still ? laser.total : Math.min(laser.total, v * t)
+  const tail = still ? 0 : Math.max(0, v * t - trail)
+  const endT = still ? 1400 : travel
+  const lights = 1 - easeOut(Math.max(0, Math.min(1, (t - endT) / FADE_MS)))
+  const dark = DARK * smooth(0, 220, t) * lights
 
-  const head = Math.min(laser.total, v * t)
-  const tail = Math.max(0, v * t - trail)
-  const done = Math.max(0, (t - travel) / FADE_MS)
-  const traceAlpha = 1 - easeOut(Math.min(1, done))
-  const tip = pointAt(laser, head)
-  const tipColor = color(laser.colors[tip.seg] ?? incoming!.beam)
-  const flying = v * t < laser.total + trail * 0.5
-  const veil = VEIL * Math.min(1, t / 180) * traceAlpha
-
-  // Traîne : tranches de plus en plus opaques et épaisses vers la tête.
-  const pieces: Array<{ pts: Pt[]; color: string; k: number }> = []
+  // Faisceau découpé en tranches : pleine intensité, sauf la queue qui s'estompe.
+  const beams: Array<{ pts: Pt[]; c: string; a: number }> = []
   if (head > tail) {
     const step = (head - tail) / SLICES
     for (let j = 0; j < SLICES; j++) {
-      const k = (j + 1) / SLICES
+      const u = (j + 0.5) / SLICES
+      const a = (still ? 1 : smooth(0, TAIL_FADE, u)) * lights
       for (const s of coloredSlices(laser, tail + j * step, tail + (j + 1) * step)) {
-        pieces.push({ ...s, k })
+        beams.push({ pts: s.pts, c: color(s.color), a })
       }
     }
   }
 
+  const tip = pointAt(laser, head)
+  const tipColor = color(laser.colors[tip.seg] ?? incoming!.beam)
+  const flying = !still && v * t < laser.total + 4
+  const twinkle = 1 + 0.12 * Math.sin(t / 45)
+
   return (
     <g fill="none" strokeLinecap="butt" strokeLinejoin="round" pointerEvents="none">
       <defs>
-        <filter id={glow} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="4" />
+        {/* Région en coordonnées du plateau : un trait droit a une boîte de hauteur nulle,
+            ce qui coupait le halo des tirs parfaitement horizontaux ou verticaux. */}
+        <filter id={wide} filterUnits="userSpaceOnUse" x={0} y={0} width={BOARD_W} height={BOARD_H}>
+          <feGaussianBlur stdDeviation="5" />
         </filter>
-        <filter id={soft} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="1.2" />
+        <filter id={near} filterUnits="userSpaceOnUse" x={0} y={0} width={BOARD_W} height={BOARD_H}>
+          <feGaussianBlur stdDeviation="1.6" />
         </filter>
       </defs>
 
-      <rect x={M} y={M} width={W * S} height={H * S} fill="#0f172a" fillOpacity={veil} />
+      {/* La salle s'éteint pendant le tir. */}
+      <rect x={M} y={M} width={W * S} height={H * S} fill="#020617" fillOpacity={dark} />
 
-      {/* Trace : le chemin déjà parcouru reste visible puis s'estompe. */}
-      <g opacity={0.5 * traceAlpha}>
-        {coloredSlices(laser, 0, head).map((s, i) => (
-          <polyline key={i} points={pts(s.pts)} stroke={color(s.color)} strokeWidth={3} strokeDasharray="1 7" />
+      {/* Halo large */}
+      <g filter={`url(#${wide})`}>
+        {beams.map((b, i) => (
+          <polyline key={`w${i}`} points={pts(b.pts)} stroke={neon(b.c).halo} strokeOpacity={0.9 * b.a} strokeWidth={11} />
         ))}
       </g>
-
-      {/* Contour sombre discret : garde les couleurs claires lisibles sur fond blanc. */}
-      {pieces.map((s, i) => (
-        <polyline key={`o${i}`} points={pts(s.pts)} stroke="#0f172a" strokeOpacity={edge(s.color) * s.k * s.k} strokeWidth={3 + 5 * s.k} />
-      ))}
-      {/* Halo */}
-      <g filter={`url(#${glow})`}>
-        {pieces.map((s, i) => (
-          <polyline key={`h${i}`} points={pts(s.pts)} stroke={color(s.color)} strokeOpacity={0.8 * s.k} strokeWidth={8 + 12 * s.k} />
+      {/* Lueur proche */}
+      <g filter={`url(#${near})`}>
+        {beams.map((b, i) => (
+          <polyline key={`n${i}`} points={pts(b.pts)} stroke={neon(b.c).glow} strokeOpacity={b.a} strokeWidth={4.5} />
         ))}
       </g>
-      {/* Faisceau */}
-      <g filter={`url(#${soft})`}>
-        {pieces.map((s, i) => (
-          <polyline key={`b${i}`} points={pts(s.pts)} stroke={color(s.color)} strokeOpacity={s.k} strokeWidth={3 + 4 * s.k} />
-        ))}
-      </g>
-      {/* Cœur blanc */}
-      {pieces.map((s, i) => (
-        <polyline key={`c${i}`} points={pts(s.pts)} stroke="#fff" strokeOpacity={0.9 * s.k * s.k} strokeWidth={1.8 * s.k} />
+      {/* Cœur presque blanc, teinté de la couleur du rayon */}
+      {beams.map((b, i) => (
+        <polyline key={`c${i}`} points={pts(b.pts)} stroke={neon(b.c).core} strokeOpacity={b.a} strokeWidth={b.c === BEAM.black ? 2.4 : 1.6} />
       ))}
 
-      {/* Étincelles sur chaque rebond / changement de couleur */}
-      {laser.hits.map(i => {
+      {/* Éclats sur chaque rebond / changement de couleur */}
+      {!still && laser.hits.map(i => {
         const age = t - laser.cum[i]! / v
-        if (age < 0 || age > SPARK_MS) return null
-        const k = age / SPARK_MS
-        const p = laser.nodes[i]!
-        const c = color(laser.colors[i] ?? laser.colors[i - 1] ?? incoming!.beam)
+        if (age < 0 || age > FLARE_MS) return null
+        const k = age / FLARE_MS
         const big = i === laser.nodes.length - 1 && laser.absorbed
+        const c = color(laser.colors[i] ?? laser.colors[i - 1] ?? incoming!.beam)
         return (
-          <g key={`s${i}`}>
-            <circle cx={p.x} cy={p.y} r={(big ? 6 : 3) + easeOut(k) * (big ? 22 : 13)}
-              stroke={c} strokeWidth={2.5 * (1 - k)} strokeOpacity={1 - k} />
-            <circle cx={p.x} cy={p.y} r={(big ? 7 : 4.5) * (1 - k)} fill="#fff" fillOpacity={1 - k}
-              filter={`url(#${glow})`} />
-          </g>
+          <Flare key={`f${i}`} p={laser.nodes[i]!} c={c} blur={near}
+            r={(big ? 13 : 8) * (0.6 + 0.6 * easeOut(Math.min(1, k * 3)))}
+            a={(1 - k) * lights} spin={k * 25} />
         )
       })}
 
-      {/* Tête du rayon */}
-      {flying && (
-        <g>
-          <circle cx={tip.p.x} cy={tip.p.y} r={11} fill={tipColor} fillOpacity={0.55} filter={`url(#${glow})`} />
-          <circle cx={tip.p.x} cy={tip.p.y} r={5} fill={tipColor} stroke="#0f172a" strokeOpacity={0.35} strokeWidth={1.2} />
-          <circle cx={tip.p.x} cy={tip.p.y} r={2.2} fill="#fff" />
-        </g>
-      )}
+      {/* Tête du rayon : étoile scintillante */}
+      {flying && <Flare p={tip.p} c={tipColor} r={9 * twinkle} a={1} spin={0} blur={near} />}
     </g>
   )
 }
