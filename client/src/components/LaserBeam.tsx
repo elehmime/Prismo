@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import { BEAM, M, S, W, H, BOARD_W, BOARD_H } from '../lib/render.js'
+import { BEAM, S, BOARD_W, BOARD_H } from '../lib/render.js'
 import { buildLaserPath, coloredSlices, pointAt, type Pt } from '../lib/laser.js'
 
 export type Incoming = {
@@ -28,8 +28,6 @@ const FLARE_MS = 500
 const SLICES = 16
 /** Part du faisceau (côté queue) qui s'estompe. */
 const TAIL_FADE = 0.45
-/** Assombrissement du plateau pendant le tir : le néon a besoin d'un fond sombre. */
-const DARK = 0.84
 
 const color = (beam: string) => BEAM[beam as keyof typeof BEAM] ?? BEAM.white
 const pts = (p: Pt[]) => p.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ')
@@ -46,10 +44,28 @@ const toWhite = (hex: string, k: number) => {
   return `rgb(${ch(16)},${ch(8)},${ch(0)})`
 }
 
-/** Teintes des trois couches du néon. Le noir garde un cœur noir, souligné d'un liseré clair. */
-const neon = (c: string) => c === BEAM.black
-  ? { halo: '#cbd5e1', glow: '#94a3b8', core: '#020617' }
-  : { halo: c, glow: c, core: toWhite(c, 0.7) }
+/** Teintes claires : une ombre douce et un cœur plus soutenu les détachent du fond blanc. */
+const LIGHT = new Set(['white', 'lemon', 'pink', 'skyBlue', 'lightOrange', 'lightPurple', 'lightGreen', 'yellow', 'gray'])
+const LIGHT_HEX = new Set([...LIGHT].map(b => BEAM[b as keyof typeof BEAM]))
+
+/** Assombrit une couleur hexadécimale (k = 0 : inchangée, 1 : noir). */
+const toDark = (hex: string, k: number) => {
+  const n = parseInt(hex.slice(1), 16)
+  const ch = (s: number) => Math.round(((n >> s) & 255) * (1 - k))
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`
+}
+/** Couleur des branches de l'étoile : visible sur fond blanc. */
+const spikeColor = (c: string) => (c === BEAM.white ? '#64748b' : LIGHT_HEX.has(c) ? toDark(c, 0.35) : c)
+
+/**
+ * Teintes des trois couches : cœur de la couleur du rayon, lueur proche teintée,
+ * aura extérieure blanche. Les teintes claires ont un cœur un peu plus soutenu.
+ */
+const neon = (c: string) => ({
+  halo: '#ffffff',
+  glow: c === BEAM.black ? '#e2e8f0' : toWhite(c, 0.45),
+  core: c === BEAM.white ? '#a3b1c4' : LIGHT_HEX.has(c) ? toDark(c, 0.12) : c
+})
 
 const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -64,18 +80,18 @@ function Flare({ p, c, r, a, spin, blur }: { p: Pt; c: string; r: number; a: num
         <polygon points={spike(r * 2.4, r * 0.22)} />
         <polygon points={spike(r * 2.4, r * 0.22)} transform="rotate(90)" />
       </g>
-      <g fill={toWhite(c, 0.75)}>
+      <g fill={spikeColor(c)}>
         <polygon points={spike(r * 2, r * 0.09)} />
         <polygon points={spike(r * 2, r * 0.09)} transform="rotate(90)" />
         <polygon points={spike(r * 1.05, r * 0.07)} transform="rotate(45)" opacity={0.8} />
         <polygon points={spike(r * 1.05, r * 0.07)} transform="rotate(-45)" opacity={0.8} />
       </g>
-      <circle r={r * 0.32} fill="#fff" />
+      <circle r={r * 0.34} fill="#fff" stroke={spikeColor(c)} strokeWidth={1} />
     </g>
   )
 }
 
-export function LaserBeam({ incoming, speed = 340, trail = 260 }: Props) {
+export function LaserBeam({ incoming, speed = 340, trail = 3 * S }: Props) {
   const uid = useId().replace(/:/g, '')
   const laser = useMemo(
     () => incoming ? buildLaserPath(incoming.path, incoming.beam, incoming.entry, incoming.exit) : null,
@@ -113,17 +129,16 @@ export function LaserBeam({ incoming, speed = 340, trail = 260 }: Props) {
   const tail = still ? 0 : Math.max(0, v * t - trail)
   const endT = still ? 1400 : travel
   const lights = 1 - easeOut(Math.max(0, Math.min(1, (t - endT) / FADE_MS)))
-  const dark = DARK * smooth(0, 220, t) * lights
 
   // Faisceau découpé en tranches : pleine intensité, sauf la queue qui s'estompe.
-  const beams: Array<{ pts: Pt[]; c: string; a: number }> = []
+  const beams: Array<{ pts: Pt[]; c: string; a: number; light: boolean }> = []
   if (head > tail) {
     const step = (head - tail) / SLICES
     for (let j = 0; j < SLICES; j++) {
       const u = (j + 0.5) / SLICES
       const a = (still ? 1 : smooth(0, TAIL_FADE, u)) * lights
       for (const s of coloredSlices(laser, tail + j * step, tail + (j + 1) * step)) {
-        beams.push({ pts: s.pts, c: color(s.color), a })
+        beams.push({ pts: s.pts, c: color(s.color), a, light: LIGHT.has(s.color) })
       }
     }
   }
@@ -146,24 +161,28 @@ export function LaserBeam({ incoming, speed = 340, trail = 260 }: Props) {
         </filter>
       </defs>
 
-      {/* La salle s'éteint pendant le tir. */}
-      <rect x={M} y={M} width={W * S} height={H * S} fill="#020617" fillOpacity={dark} />
+      {/* Ombre douce sous les rayons clairs, pour qu'ils restent visibles sur fond blanc. */}
+      <g filter={`url(#${near})`}>
+        {beams.filter(b => b.light).map((b, i) => (
+          <polyline key={`d${i}`} points={pts(b.pts)} stroke="#0f172a" strokeOpacity={0.22 * b.a} strokeWidth={5} />
+        ))}
+      </g>
 
       {/* Halo large */}
       <g filter={`url(#${wide})`}>
         {beams.map((b, i) => (
-          <polyline key={`w${i}`} points={pts(b.pts)} stroke={neon(b.c).halo} strokeOpacity={0.9 * b.a} strokeWidth={11} />
+          <polyline key={`w${i}`} points={pts(b.pts)} stroke={neon(b.c).halo} strokeOpacity={b.a} strokeWidth={16} />
         ))}
       </g>
       {/* Lueur proche */}
       <g filter={`url(#${near})`}>
         {beams.map((b, i) => (
-          <polyline key={`n${i}`} points={pts(b.pts)} stroke={neon(b.c).glow} strokeOpacity={b.a} strokeWidth={4.5} />
+          <polyline key={`n${i}`} points={pts(b.pts)} stroke={neon(b.c).glow} strokeOpacity={0.9 * b.a} strokeWidth={6} />
         ))}
       </g>
       {/* Cœur presque blanc, teinté de la couleur du rayon */}
       {beams.map((b, i) => (
-        <polyline key={`c${i}`} points={pts(b.pts)} stroke={neon(b.c).core} strokeOpacity={b.a} strokeWidth={b.c === BEAM.black ? 2.4 : 1.6} />
+        <polyline key={`c${i}`} points={pts(b.pts)} stroke={neon(b.c).core} strokeOpacity={b.a} strokeWidth={2.6} />
       ))}
 
       {/* Éclats sur chaque rebond / changement de couleur */}
