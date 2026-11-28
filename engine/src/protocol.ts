@@ -48,7 +48,14 @@ export type ServerMsg
   | { t: 'sync'; snapshot: Snapshot }
   | { t: 'pong' }
   | { t: 'opponentLeft' }
-  | { t: 'incoming'; path: Array<{ x: number; y: number; beam: Beam }>; beam: Beam }
+  | {
+      t: 'incoming'
+      path: Array<{ x: number; y: number; beam: Beam }>
+      beam: Beam
+      /** Bord d'entrée du tir, et bord de sortie (null si le rayon est absorbé). */
+      entry?: string
+      exit?: string | null
+    }
 
 export type ErrorCode =
   | 'room_not_found' | 'room_full' | 'bad_token' | 'opponent_left'
