@@ -22,8 +22,6 @@ type Props = {
 const MAX_TRAVEL_MS = 3800
 /** Extinction une fois le rayon sorti. */
 const FADE_MS = 700
-/** Durée de vie d'un éclat sur un rebond. */
-const FLARE_MS = 500
 /** Tranches du faisceau : seule la queue s'estompe, le reste est plein. */
 const SLICES = 16
 /** Part du faisceau (côté queue) qui s'estompe. */
@@ -54,8 +52,6 @@ const toDark = (hex: string, k: number) => {
   const ch = (s: number) => Math.round(((n >> s) & 255) * (1 - k))
   return `rgb(${ch(16)},${ch(8)},${ch(0)})`
 }
-/** Couleur des branches de l'étoile : visible sur fond blanc. */
-const spikeColor = (c: string) => (c === BEAM.white ? '#64748b' : LIGHT_HEX.has(c) ? toDark(c, 0.35) : c)
 
 /**
  * Teintes des trois couches : cœur de la couleur du rayon, lueur proche teintée,
@@ -69,27 +65,6 @@ const neon = (c: string) => ({
 
 const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-
-/** Étoile scintillante : deux grandes branches, deux petites en diagonale, halo et point blanc. */
-function Flare({ p, c, r, a, spin, blur }: { p: Pt; c: string; r: number; a: number; spin: number; blur: string }) {
-  const spike = (len: number, w: number) => `0,${-len} ${w},0 0,${len} ${-w},0`
-  return (
-    <g transform={`translate(${p.x} ${p.y}) rotate(${spin})`} opacity={a}>
-      <circle r={r * 0.9} fill={neon(c).halo} fillOpacity={0.55} filter={`url(#${blur})`} />
-      <g fill={neon(c).halo} filter={`url(#${blur})`} opacity={0.9}>
-        <polygon points={spike(r * 2.4, r * 0.22)} />
-        <polygon points={spike(r * 2.4, r * 0.22)} transform="rotate(90)" />
-      </g>
-      <g fill={spikeColor(c)}>
-        <polygon points={spike(r * 2, r * 0.09)} />
-        <polygon points={spike(r * 2, r * 0.09)} transform="rotate(90)" />
-        <polygon points={spike(r * 1.05, r * 0.07)} transform="rotate(45)" opacity={0.8} />
-        <polygon points={spike(r * 1.05, r * 0.07)} transform="rotate(-45)" opacity={0.8} />
-      </g>
-      <circle r={r * 0.34} fill="#fff" stroke={spikeColor(c)} strokeWidth={1} />
-    </g>
-  )
-}
 
 export function LaserBeam({ incoming, speed = 340, trail = 3 * S }: Props) {
   const uid = useId().replace(/:/g, '')
@@ -146,7 +121,6 @@ export function LaserBeam({ incoming, speed = 340, trail = 3 * S }: Props) {
   const tip = pointAt(laser, head)
   const tipColor = color(laser.colors[tip.seg] ?? incoming!.beam)
   const flying = !still && v * t < laser.total + 4
-  const twinkle = 1 + 0.12 * Math.sin(t / 45)
 
   return (
     <g fill="none" strokeLinecap="butt" strokeLinejoin="round" pointerEvents="none">
@@ -185,22 +159,13 @@ export function LaserBeam({ incoming, speed = 340, trail = 3 * S }: Props) {
         <polyline key={`c${i}`} points={pts(b.pts)} stroke={neon(b.c).core} strokeOpacity={b.a} strokeWidth={2.6} />
       ))}
 
-      {/* Éclats sur chaque rebond / changement de couleur */}
-      {!still && laser.hits.map(i => {
-        const age = t - laser.cum[i]! / v
-        if (age < 0 || age > FLARE_MS) return null
-        const k = age / FLARE_MS
-        const big = i === laser.nodes.length - 1 && laser.absorbed
-        const c = color(laser.colors[i] ?? laser.colors[i - 1] ?? incoming!.beam)
-        return (
-          <Flare key={`f${i}`} p={laser.nodes[i]!} c={c} blur={near}
-            r={(big ? 13 : 8) * (0.6 + 0.6 * easeOut(Math.min(1, k * 3)))}
-            a={(1 - k) * lights} spin={k * 25} />
-        )
-      })}
-
-      {/* Tête du rayon : étoile scintillante */}
-      {flying && <Flare p={tip.p} c={tipColor} r={9 * twinkle} a={1} spin={0} blur={near} />}
+      {/* Tête du rayon : un rond plein de la couleur du laser, dans son aura blanche */}
+      {flying && (
+        <g>
+          <circle cx={tip.p.x} cy={tip.p.y} r={9} fill="#fff" fillOpacity={0.9} filter={`url(#${near})`} />
+          <circle cx={tip.p.x} cy={tip.p.y} r={4.2} fill={neon(tipColor).core} />
+        </g>
+      )}
     </g>
   )
 }
