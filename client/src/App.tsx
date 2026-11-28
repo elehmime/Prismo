@@ -8,6 +8,7 @@ import { Board } from './components/Board.js'
 import { resolvePlacements } from '@prismo/engine'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from './components/CopyButton.js'
+import { ColorGuide } from './components/ColorGuide.js'
 import { PickleJar3D } from './components/PickleJar3D.tsx'
 
 const codeFromUrl = (): string | null => {
@@ -162,8 +163,11 @@ export default function App() {
                   />
                 </div>
               )}
-              <div className="text-sm font-medium">
-                {state.yourTurn ? 'À toi de jouer' : "Tour de l'adversaire"}
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-sm font-medium">
+                  {state.yourTurn ? 'À toi de jouer' : "Tour de l'adversaire"}
+                </div>
+                <ColorGuide />
               </div>
 
               <Duel
