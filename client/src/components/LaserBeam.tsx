@@ -19,7 +19,7 @@ type Props = {
 }
 
 /** Durée maximale du trajet : les très longs rebonds accélèrent un peu. */
-const MAX_TRAVEL_MS = 2600
+const MAX_TRAVEL_MS = 3800
 /** Fondu de la trace laissée par le rayon, une fois sorti. */
 const FADE_MS = 900
 /** Durée de vie d'une étincelle sur un rebond. */
@@ -40,7 +40,7 @@ const VEIL = 0.2
 const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function LaserBeam({ incoming, speed = 520, trail = 110 }: Props) {
+export function LaserBeam({ incoming, speed = 340, trail = 100 }: Props) {
   const uid = useId().replace(/:/g, '')
   const laser = useMemo(
     () => incoming ? buildLaserPath(incoming.path, incoming.beam, incoming.entry, incoming.exit) : null,
